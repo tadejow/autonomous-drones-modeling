@@ -43,3 +43,18 @@ Skrypt pozwala odczytać surowe dane z silnika fizyki środowiska SITL.
    ```bash
    param set SIM_WIND_SPD 15
    param set SIM_WIND_DIR 90
+
+## Spis skryptów i funkcji
+
+| Skrypt | Funkcja | Opis |
+|---|---|---|
+| `03_parametric_shapes.py` | `get_location_metres(original_location, d_north, d_east)` | nowy punkt GPS przesunięty o (N, E) metrów |
+| `03_parametric_shapes.py` | `get_distance_metres(loc1, loc2)` | odległość dwóch punktów GPS w metrach |
+| `03_parametric_shapes.py` | `arm_and_takeoff(vehicle, target_altitude)` | uzbrojenie i start |
+| `03_parametric_shapes.py` | `generate_circle(radius, num_points)` | punkty okręgu `x = R cos t, y = R sin t` |
+| `03_parametric_shapes.py` | `generate_infinity(scale, num_points)` | ósemka (lemniskata Gerono) |
+| `03_parametric_shapes.py` | `generate_heart(scale, num_points)` | krzywa serca |
+| `03_parametric_shapes.py` | `main()` | wybór kształtu (1/2/3) i przelot po nim |
+| `04_physics_wind.py` | `main()` | lot w wietrze z odczytem surowych wiadomości MAVLink (przechył, prędkość) |
+
+Instrukcje: `kurs/KPTLD_26_27/instrukcje/KPTLD_04_TRAJECTORIES.docx`, `KPTLD_05_WIND.docx`.

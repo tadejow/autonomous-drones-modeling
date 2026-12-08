@@ -19,9 +19,10 @@ python -m pipeline.drones_battle.arena_gui
 1. Zgłoszenia studentów (katalogi `<numer_indeksu>/` albo pliki `<numer_indeksu>.zip`) wrzucamy do [`student_teams/`](student_teams/README.md). Tam też jest dokładny opis, jak student ma przygotować swój katalog, oraz szablon `_szablon/`.
 2. GUI rozpakowuje ZIP-y i sprawdza każdą drużynę w osobnym procesie (czy są `attacker.py` i `defender.py`, czy się importują, czy zwracają poprawne komendy w 3 vs 3 i 5 vs 5, ile trwa wywołanie). Status: zielony OK, pomarańczowy z uwagami, czerwony BŁĄD (dwuklik = szczegóły z tracebackiem z kodu studenta).
 3. **Walka**: wybierz drużynę atakującą i broniącą, kliknij *Walka*. Okno 3D pokazuje mecz; po zamknięciu okna wynik jest w dzienniku.
-4. **Turniej**: zaznacz drużyny (kolumna ☐ albo *Zaznacz poprawne*) i kliknij *Turniej*. Każda para gra w obu rolach (`rundy na parę` razy). Mecze lecą jeden po drugim w tym samym oknie 3D, a po ostatnim otwiera się okno z **tabelą wyników**, macierzą „kto kogo pokonał” i listą meczów (dwuklik = powtórka).
-5. Ustawienia: format 3 vs 3 / 5 vs 5, fizyka (model kinematyczny albo SITL; przyciski *Uruchom/Zatrzymaj SITL* tylko na Linuksie), tempo (1×, 2×, 4× albo bez wizualizacji), pauza po meczu. *Przerwij* zatrzymuje mecz lub turniej (wyniki częściowe też są pokazywane).
-6. Wyniki i nagrania lądują w `matches/gui/turniej_<data>/`: `wyniki.md`, `tabela.csv`, `mecze.csv` oraz `.jsonl` każdego meczu.
+4. **Turniej**: zaznacz drużyny (pole wyboru przy nazwie, spacja albo *Zaznacz poprawne*) i kliknij *Turniej*. Każda para gra w obu rolach (`rundy na parę` razy). Mecze lecą jeden po drugim w tym samym oknie 3D, a po ostatnim otwiera się okno z **tabelą wyników**, macierzą „kto kogo pokonał” i listą meczów (dwuklik = powtórka).
+5. Panel **Mecz**: format 3 vs 3 / 5 vs 5, fizyka (model kinematyczny albo ArduPilot SITL), tempo (1×, 2×, 4× albo bez wizualizacji; SITL zawsze 1×) i *mapa z góry* (widok z góry w oknie 3D, przydatny bez mapy MAVProxy). Pauzę po meczu i liczbę rund ustawia się w panelu **Turniej**. *Przerwij* (na dole okna) zatrzymuje mecz lub turniej (wyniki częściowe też są pokazywane), *Powtórka* odtwarza ostatnią walkę, a *Nagranie…* dowolny plik `.jsonl`.
+6. Panel **ArduPilot SITL**: kwadraty z numerami SysID pokazują, które symulatory odpowiadają (kolor drużyny = jest `HEARTBEAT`, szary z przerywaną ramką = brak odpowiedzi, pomarańczowa ramka = zły SysID), pod nimi tryb lotu i porty, na których łączy się DroneKit. *Uruchom* / *Zatrzymaj* wywołują `start_arena.sh` / `stop_arena.sh` dla wybranego formatu (tylko Linux/WSL); po uruchomieniu stan odświeża się co 5 s, aż wszystkie drony odpowiedzą. *Sprawdź drony* robi to na żądanie. Przed każdą walką i turniejem na SITL GUI samo sprawdza drony i pyta, czy zaczynać, jeśli któregoś brakuje (zamiast czekać minutę na timeout DroneKit). *Wiatr* ustawia `SIM_WIND_SPD` i `SIM_WIND_DIR` symulatorów na czas meczu (0 m/s wyłącza wiatr ustawiony wcześniej). To samo sprawdzenie bez GUI: `python -m pipeline.drones_battle.core.sitl_probe`.
+7. Wyniki i nagrania lądują w `matches/gui/turniej_<data>/`: `wyniki.md`, `tabela.csv`, `mecze.csv` oraz `.jsonl` każdego meczu.
 
 Bez GUI to samo da się zrobić z wiersza poleceń:
 
@@ -61,7 +62,7 @@ Orkiestrator najpierw otwiera okno 3D i dopiero gdy jest na ekranie, uzbraja dro
 
 **Wymagania maszyny (szacunek, nie pomiar):** 3 vs 3 na SITL to 6 procesów ArduCopter, 7 instancji MAVProxy (6 przy symulatorach + mapa z wxPython), orkiestrator z 6 połączeniami DroneKit, 2 procesy strategii i proces okna 3D, a do tego pulpit zdalny. Rozsądne minimum to **6 GB RAM i 4 vCPU**, płynnie: **8 GB i 4–6 vCPU**. Dla 5 vs 5 (10 symulatorów): **8 GB minimum, 12 GB płynnie, 6–8 vCPU**. Rzeczywiste zużycie w trakcie meczu sprawdzisz poleceniem `free -h` albo `ps -eo rss= | awk '{s+=$1} END {print s/1024 " MB"}'`.
 
-W prawym dolnym rogu okna 3D widać opóźnienie obrazu względem areny, liczbę klatek na sekundę, czas rysowania klatki (`draw`), czas przeniesienia jej na ekran (`screen`, czyli praca GUI i serwera X) oraz liczbę pełnych przerysowań. Okno rysuje tylko ruchome elementy na zapamiętanym tle (blitting), więc opóźnienie powinno wynosić około 0,05 s; wartości powyżej ok. 0,3 s oznaczają przeciążoną maszynę. Jeśli przeważa `screen`, wąskim gardłem jest pulpit zdalny, a nie Python. Po meczu na SITL orkiestrator ostrzega też, jeśli telemetria spóźniała się względem symulatorów o więcej niż 1 s (`telemetry_lag_max_s` w statystykach).
+Okno 3D ma legendę (atakujący czerwoni, obrońcy niebiescy, szary X = zestrzelony, czarny x = miejsce kolizji, gwiazda = cel), a przy każdym dronie jego numer SysID. Na słabej maszynie numery można wyłączyć (`drone_labels = false` w `arena_config.toml`). W prawym dolnym rogu okna 3D widać opóźnienie obrazu względem areny, liczbę klatek na sekundę, czas rysowania klatki (`draw`), czas przeniesienia jej na ekran (`screen`, czyli praca GUI i serwera X) oraz liczbę pełnych przerysowań. Okno rysuje tylko ruchome elementy na zapamiętanym tle (blitting), więc opóźnienie powinno wynosić około 0,05 s; wartości powyżej ok. 0,3 s oznaczają przeciążoną maszynę. Jeśli przeważa `screen`, wąskim gardłem jest pulpit zdalny, a nie Python. Po meczu na SITL orkiestrator ostrzega też, jeśli telemetria spóźniała się względem symulatorów o więcej niż 1 s (`telemetry_lag_max_s` w statystykach).
 
 Na mapie atakujący są czerwoni, a obrońcy niebiescy (jak w widokach 3D), z numerem SysID przy ikonie. Robi to mały moduł MAVProxy z tego repozytorium (`mavproxy_arena.py`), który też dopasowuje widok do wszystkich dronów, gdy tylko się pojawią. Jeśli przesuniesz albo przybliżysz mapę, wpisz w konsoli `arena-map` polecenie `arena center`, a widok wróci nad drony.
 
@@ -207,7 +208,8 @@ Do debugowania z breakpointami (PyCharm): `--inline`, wtedy funkcja działa w ty
 
 ```text
 pipeline/drones_battle/
-├── arena_gui.py            # GUI (tkinter): drużyny studentów, walka, turniej, tabela wyników
+├── arena_gui.py            # GUI (tkinter): drużyny studentów, walka, turniej, stan SITL, tabela wyników
+├── gui_theme.py            # wygląd GUI: jeden motyw ttk (clam), kolory drużyn jak w oknie 3D
 ├── arena_orchestrator.py   # CLI + klasa Match: pętla 10 Hz
 ├── arena_visualizer.py     # ArenaVisualizer (2 widoki 3D + opcjonalna mapa 2D), osobny proces
 ├── team_attacker.py        # szablon studenta
@@ -313,3 +315,134 @@ Ten kod został przetestowany na backendzie kinematycznym. Na prawdziwym SITL tr
 * czy zbiorcza mapa MAVProxy z sześcioma `--master` pokazuje 6 osobnych pojazdów,
 * tryb `connection_mode = "tcp"` (`--no-mavproxy`, mapa na porcie `5762 + 10·i`),
 * obciążenie CPU przy 6 instancjach na komputerach w sali.
+
+---
+
+## Spis plików i funkcji
+
+Podkatalogi mają własne README: [`core/`](core/README.md), [`backends/`](backends/README.md), [`teams/`](teams/README.md), [`student_teams/`](student_teams/README.md), [`examples/`](examples/README.md), [`tests/`](tests/README.md).
+
+### Pliki konfiguracyjne i skrypty powłoki
+
+| Plik | Opis |
+|---|---|
+| `arena_config.toml` | wszystkie liczby gry 3 vs 3 (zasady, limity, porty, okno 3D) |
+| `arena_config_5v5.toml` | to samo dla 5 vs 5 |
+| `arena.parm` | parametry ArduCoptera ładowane przez `start_arena.sh` (failsafe'y, `WPNAV*`, `GUID_TIMEOUT`) |
+| `start_arena.sh` | uruchamia instancje SITL i zbiorczą mapę MAVProxy (Linux/WSL2) |
+| `stop_arena.sh` | zatrzymuje tylko procesy areny (PID-y z `.arena_pids`) |
+
+### `arena_gui.py` – GUI (tkinter)
+
+| Nazwa | Opis |
+|---|---|
+| `ArenaApp(root, submissions_dir)` | główne okno: lista drużyn, dziennik, panele Mecz, ArduPilot SITL, Pojedyncza walka, Turniej, pasek stanu |
+| `ArenaApp._build_*` | budowa paneli (`_build_team_list`, `_build_log`, `_build_settings`, `_build_sitl`, `_build_actions`, `_build_status_bar`) |
+| `ArenaApp.refresh()` / `_reload_list(validate)` / `_validate(entry)` / `_render_list()` | wczytanie i walidacja katalogów studentów, odświeżenie tabeli |
+| `ArenaApp._toggle(key)`, `_on_tree_click`, `_on_tree_space`, `_check_all_ok`, `_uncheck_all`, `_update_summary`, `_show_details`, `_choose_dir`, `_swap`, `_entry_by_label` | obsługa listy drużyn (pola wyboru, szczegóły błędu, zamiana stron) |
+| `ArenaApp._config()`, `_base_config()`, `_tempo()`, `_format_changed()`, `_backend_changed()` | ustawienia z formularza (format, wiatr, widok z góry) nałożone na `arena_config.toml` |
+| `ArenaApp.probe(then)`, `_on_probed(links, then)`, `_auto_probe()`, `_draw_chips()` | sprawdzanie dronów SITL w tle (`core/sitl_probe.py`) i kwadraty SysID |
+| `ArenaApp._with_preflight(start)` | przed meczem na SITL: sprawdzenie dronów, pytanie, gdy któregoś brakuje |
+| `ArenaApp._ensure_valid(entries)`, `_busy(busy)`, `_running()` | walidacja drużyn przed startem, blokada przycisków |
+| `ArenaApp.start_single()` / `_run_single(...)` / `_report_single(...)` | pojedyncza walka w wątku roboczym i raport |
+| `ArenaApp.start_tournament()` / `_run_tournament(...)` | turniej, na końcu `ResultsWindow` |
+| `ArenaApp._launch(target)`, `_guard(target)`, `stop()` | uruchomienie zadania w tle, przechwycenie wyjątków, przerwanie |
+| `ArenaApp._start_sitl()`, `_stop_sitl()`, `_pipe_output(process)` | przyciski *Uruchom/Zatrzymaj* (`start_arena.sh` / `stop_arena.sh`, Linux) |
+| `ArenaApp._poll()`, `_handle(kind, payload)`, `log(message, tag)`, `_label(key)` | kolejka komunikatów z wątków roboczych do GUI |
+| `ArenaApp._replay_last()`, `_open_recording()`, `_open_results_dir()`, `_on_close()` | powtórki, folder wyników, zamknięcie |
+| `ThinProgress` | cienki pasek postępu (Canvas) |
+| `ResultsWindow(...)` | tabela wyników, macierz „kto kogo pokonał”, lista meczów; `_replay` – dwuklik = powtórka |
+| `_save_results(...)` | zapis `wyniki.md`, `tabela.csv`, `mecze.csv` |
+| `theme_font`, `_replay`, `_text_dialog`, `_open_path`, `_safe` | pomocnicze |
+| `main(argv)` | `python -m pipeline.drones_battle.arena_gui` |
+
+### `gui_theme.py` – wygląd GUI
+
+| Nazwa | Opis |
+|---|---|
+| `WINDOW`, `SURFACE`, `BORDER`, `TEXT`, `MUTED`, `ACCENT`, `OK`, `WARN`, `ERROR`, `ATTACKERS`, `DEFENDERS` | paleta: jasne tło, białe panele, jeden kolor akcentu, kolory drużyn z okna 3D |
+| `apply_theme(root)` | czcionki (Segoe UI na Windows, systemowa na Linuksie) i style ttk na bazie `clam`; zwraca słownik czcionek |
+| `panel(parent, title, padding)` | biały panel z cienką ramką i tytułem sekcji |
+| `checkbox_images(master, size)` | pola wyboru rysowane pikselami (lista drużyn i przełączniki) |
+
+### `arena_orchestrator.py` – silnik meczu i CLI
+
+| Nazwa | Opis |
+|---|---|
+| `Match(config, backend, attackers, defenders, ...)` | jeden mecz; `run()` – pętla 10 Hz: telemetria → sędzia → strategie → limiter → komendy → zapis/podgląd |
+| `Match._view`, `_game_info`, `_frame`, `_hud`, `_log` | widok stanu dla strategii, parametr `game`, klatka nagrania, HUD okna 3D |
+| `MatchCancelled` | wyjątek przy przycisku *Przerwij* |
+| `game_info(config, team, time_s)` | słownik `game` przekazywany strategiom |
+| `window_layout_for(config, backend_name)` | `auto` → obok mapy MAVProxy (SITL) albo zmaksymalizowane |
+| `run_match(config, attacker_ref, defender_ref, ...)` | buduje wszystkie elementy, gra mecz i zawsze sprząta |
+| `_publish_preview`, `_takeoff_with_preview` | podgląd startu i odliczania w oknie 3D |
+| `_machine_load`, `_short`, `_sleep_unless_cancelled` | pomocnicze |
+| `main(argv)` | `python -m pipeline.drones_battle.arena_orchestrator --help` |
+
+### `arena_visualizer.py` – okno 3D
+
+| Nazwa | Opis |
+|---|---|
+| `ArenaVisualizer(config, trail_length, topdown, title, window_layout)` | dwa widoki 3D (obrońców i atakujących) + opcjonalna mapa 2D |
+| `render(drones_state, hud)` / `update_frame(...)` / `present()` | aktualizacja artystów i blitting (tło rysowane raz) |
+| `apply_window_layout()`, `idle(seconds)` | położenie okna, utrzymanie responsywności |
+| `record_delay(sent_at)`, `delay_summary()`, `_stats_line()`, `_fps()` | statystyki opóźnienia obrazu w prawym dolnym rogu |
+| `_add_legend()` | legenda (kolory drużyn, zestrzelony, kolizja, cel) pod widokami |
+| `_setup_3d`, `_setup_top`, `_static_scene`, `_limits`, `_axes`, `_new_line`, `_ensure_artists`, `_team`, `_render_hud`, `_draw_dynamic`, `_on_draw` | budowa sceny i rysowanie |
+| `drone_labels` (w `[visualization]` w `arena_config.toml`) | numery dronów przy znacznikach; `false` oszczędza ok. 10 ms na klatkę na słabych maszynach |
+| `is_open()`, `close()` | stan okna |
+| `VisualizerProcess(config, window_layout, title)` | okno w osobnym procesie: `wait_ready`, `new_match`, `publish`, `show_final`, `wait_closed`, `is_alive`, `close` |
+| `_visualizer_main`, `_drain` | pętla procesu okna |
+| `_sphere`, `_x11_work_area`, `_work_area`, `_right_half`, `_wmctrl_place`, `_smooth` | pomocnicze (geometria, ekran X11, wygładzanie) |
+
+### `mavproxy_arena.py` – moduł mapy MAVProxy
+
+| Nazwa | Opis |
+|---|---|
+| `ArenaMapModule(mpstate)` | kolory drużyn, numery SysID, dopasowanie widoku, eksplozje; polecenie `arena center` (`cmd_arena`) |
+| `ArenaMapModule.mavlink_packet`, `idle_task`, `fit_view`, `read_events`, `handle_event`, `start_match`, `kill`, `fade_explosions`, `_draw_explosion` | obsługa telemetrii i zdarzeń UDP z orkiestratora |
+| `ArenaMapModule.load_map`, `hide_default_icons`, `_slipmap`, `_open_events_socket`, `unload` | start i sprzątanie |
+| `Explosion` | eksplozja na mapie; `label()` |
+| `init(mpstate)` | punkt wejścia `module load` |
+| `allow_slow_map_start`, `parse_teams`, `fit`, `distance_m`, `explosion_icon` | pomocnicze |
+
+### `replay.py` – powtórki
+
+| Nazwa | Opis |
+|---|---|
+| `main(argv)` | odtwarzanie, `--save` GIF/MP4, `--analyze` raport tekstowy |
+| `resolve_recording(name)` | `latest` = najnowsze nagranie w `matches/` |
+| `build_huds(frames, config, result)` | HUD (zdarzenia, trafienia, liczba żywych) dla każdej klatki |
+| `_config_from_header`, `_event` | pomocnicze |
+
+### `tournament.py` – turniej każdy z każdym
+
+| Nazwa | Opis |
+|---|---|
+| `run_tournament(config, teams, rounds, ...)` | rozgrywa cały terminarz, zwraca tabelę |
+| `schedule(teams, rounds, self_play)` | każda para w obu rolach, `rounds` razy |
+| `format_report(standings, pairings)` | tabela wyników w Markdown |
+| `parse_overrides(items)` | `["game.kill_radius_m=1.5"]` → słownik dla `--set` |
+| `discover_teams()` | drużyny z `teams/` |
+| `Standing` (`key()`), `PairingStats`, `MatchRecord` | struktury wyników |
+| `_as_entry`, `_safe` | pomocnicze |
+| `main(argv)` | `python -m pipeline.drones_battle.tournament --help` |
+
+### `strategy_utils.py` – funkcje dla strategii (NED, m, m/s)
+
+| Funkcja | Opis |
+|---|---|
+| `add`, `sub`, `scale`, `dot`, `norm`, `distance`, `unit`, `clamp_norm` | działania na wektorach 3D |
+| `fly_towards(position, goal, speed, arrive)` | prędkość o module `speed` w stronę `goal` (z hamowaniem) |
+| `hold_altitude(position, altitude_m, gain)` | regulator P składowej `v_down` |
+| `intercept_time(hunter_pos, target_pos, target_vel, hunter_speed)` | najwcześniejszy czas przechwycenia (równanie kwadratowe z `07_b_pursuit.py`) |
+| `intercept_point(...)` | punkt celowania przy pościgu predykcyjnym |
+| `alive_items(team)` | żywe drony drużyny |
+
+### Szablony studenta
+
+| Plik | Funkcja | Opis |
+|---|---|---|
+| `team_attacker.py` | `compute_commands(my_team, enemy_team, target_pos, current_time)` | atak: lot do celu |
+| `team_defender.py` | `compute_commands(my_team, enemy_team, target_pos, current_time)` | obrona: pościg za najbliższym |
+| `__init__.py` | – | znacznik pakietu |

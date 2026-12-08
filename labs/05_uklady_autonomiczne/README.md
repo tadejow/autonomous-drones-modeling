@@ -31,3 +31,19 @@ Skrypt implementuje scenariusz podziału stada i analizy danych w czasie rzeczyw
    Skrzydłowi nie mają zdefiniowane w kodzie przypisania do konkretnego Lidera. Używają metody wyszukania najbliższego atraktora: `closest_leader = X[0] if d_to_l1 < d_to_l2 else X[1]`.
 2. **Inteligentna Analityka Grafu Par:** 
    Obliczenie 28 odległości między 8 dronami skutkowałoby nałożeniem 28 krzywych na prawy wykres Matplotlib. Zastosowano filtrację historii: wyświetlane (półprzezroczyście) są wszystkie linie, jednak dynamiczne zacienienie pozwala ukryć relacje wewnątrz strefy bezpiecznej. Jedynie pary znajdujące się poniżej bariery bezpieczeństwa `D_SAFE` wyzwalają kolorowy alert na żywo.
+
+## Spis skryptów i funkcji
+
+| Skrypt | Funkcja | Opis |
+|---|---|---|
+| `05_a_cucker_smale_model.py` | `send_ned_velocity(vehicle, v_x, v_y, v_z)` | komenda prędkości NED |
+| `05_a_cucker_smale_model.py` | `get_distance_ned(base_loc, target_loc)` | wektor (N, E) między punktami GPS |
+| `05_a_cucker_smale_model.py` | `main()` | rój Cuckera–Smale'a na instancjach SITL |
+| `05_b_flock_split.py` | `send_ned_velocity(...)`, `get_distance_ned(...)` | jak wyżej |
+| `05_b_flock_split.py` | `main()` | 8 dronów, 2 liderów, podział stada i wykres odległości par |
+
+| Skrypt powłoki | Opis |
+|---|---|
+| `start_swarm.sh` | uruchamia 3 instancje SITL dla `05_a` (okna `xfce4-terminal`) |
+| `start_swarm_2.sh` | uruchamia 8 instancji SITL dla `05_b` (2 liderów + 2 klastry) |
+| `stop_swarm.sh` | zabija wszystkie procesy `arducopter`, `mavproxy.py`, `sim_vehicle.py` |

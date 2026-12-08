@@ -1,4 +1,55 @@
+# --- Python ---
 venv/
+.venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- IDE / system ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- LaTeX (artefakty kompilacji slides/ i lecture/) ---
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+slides/main.pdf
+lecture/main.pdf
+
+# --- Office: pliki blokady otwartych dokumentów ---
+~$*
+
+# --- Symulacja / SITL (logi, parametry zapisywane przez ArduPilot) ---
+logs/
+terrain/
+eeprom.bin
+mav.parm
+mav.tlog*
+*.tlog
+*.tlog.raw
+crash.log
+
+# --- Prywatne / robocze ---
 screenshoty/
+nagrania/
+# Stara robocza kopia instrukcji; aktualne wersje są w kurs/KPTLD_26_27/
+docs/

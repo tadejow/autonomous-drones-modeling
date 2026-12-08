@@ -20,20 +20,56 @@ Celem kursu jest wypełnienie luki pomiędzy teoretyczną analizą matematyczną
 
 ## 📂 Struktura repozytorium
 
-Projekt dzieli się na dwie główne części: **Materiały Szkoleniowe (POC)** oraz docelową **Architekturę Pipeline**.
+Każdy katalog ma własny `README.md` z opisem plików, skryptów i funkcji.
 
-### 1. Architektura `pipeline/` (Zalecana)
-Zintegrowany pakiet zgodny z wzorcami inżynierii oprogramowania. Znajdują się tu gotowe klasy do sterowania (VehicleManager), wizualizacji (DronePlotter) oraz skrypty zaawansowanych misji. Szczegóły znajdziesz w `pipeline/README.md`.
-Do szybkiego uruchamiania symulacji przygotowano katalog `scripts/` (np. `launch_single.sh`).
+```text
+├── kurs/KPTLD_26_27/     materiały kursu KPTLD: instrukcje do labów (.docx), teoria, zasady zaliczenia, slajdy (PDF), archiwum
+├── labs/01 … 05/         skrypty laboratoryjne (POC), po jednym katalogu na moduł
+├── pipeline/             pakiet Pythona: sterowanie, matematyka, misje, roje, wizualizacja
+│   └── drones_battle/    ⚔️ arena „Walki Dronów” (projekt końcowy, turniej strategii studentów)
+├── scripts/              skrypty powłoki uruchamiające SITL i nagrywanie eksperymentów
+├── lecture/              skrypt wykładu (LaTeX)
+├── slides/               slajdy wykładu (LaTeX Beamer)
+├── ideas/                dokumenty robocze: grant, specyfikacja areny
+├── generate_euler_gif.py animacja kątów Eulera (euler_angles.gif + klatki do slajdów)
+└── requirements*.txt     zależności: podstawowe, SITL, testy
+```
 
-### 2. Katalogi Edukacyjne POC (`labs/01` - `labs/05`)
-Początkowe skrypty edukacyjne wprowadzające pojęcia matematyczne i fizyczne w lotach autonomicznych. W każdym katalogu znajduje się osobny plik `README.md` z zaawansowaną analizą merytoryczną zastosowanej tam matematyki.
+### ⚔️ Arena „Walki Dronów” (`pipeline/drones_battle/`)
+Studenci piszą strategię ataku i obrony (jedna funkcja `compute_commands`), a arena rozgrywa mecze 3 vs 3 lub 5 vs 5 na modelu kinematycznym albo ArduPilot SITL, z sędzią, limiterem bezpieczeństwa, wizualizacją 3D, powtórkami i turniejem z tabelą wyników.
+
+```bash
+python -m pipeline.drones_battle.arena_gui                                # GUI
+python -m pipeline.drones_battle.arena_orchestrator --backend kinematic  # jeden mecz bez SITL
+```
+
+Szczegóły: [`pipeline/drones_battle/README.md`](pipeline/drones_battle/README.md).
+
+### Materiały kursu (`kurs/`)
+Instrukcje do laboratoriów i ich powiązanie ze skryptami: [`kurs/KPTLD_26_27/README.md`](kurs/KPTLD_26_27/README.md).
+
+### Architektura `pipeline/` (zalecana)
+Zintegrowany pakiet: klasy do sterowania (`VehicleManager`), wizualizacji (`DronePlotter`), geodezji i gotowe misje. Szczegóły w [`pipeline/README.md`](pipeline/README.md). Do szybkiego uruchamiania symulacji służy katalog `scripts/` (np. `launch_single.sh`).
+
+### Katalogi edukacyjne POC (`labs/01` – `labs/05`)
+Początkowe skrypty edukacyjne wprowadzające pojęcia matematyczne i fizyczne w lotach autonomicznych. W każdym katalogu jest `README.md` z analizą zastosowanej matematyki i spisem funkcji.
 
 *   `labs/01_podstawy_ruchu/` – Inicjalizacja asynchronicznych pętli kontrolnych, start, lądowanie oraz podstawowa nawigacja po prostej trajektorii w układzie NED.
 *   `labs/02_fizyka_i_matematyka/` – Przejście do ciągłego planowania lotu przy użyciu równań parametrycznych. Analiza wpływu surowej fizyki (wiatru, bezwładności) na zachowanie regulatorów PID i EKF.
 *   `labs/03_misje_autonomiczne/` – Geometria obliczeniowa w zastosowaniach przemysłowych. Wykorzystanie algorytmów optymalizacyjnych (Problem Komiwojażera) i bezstanowych misji pokładowych.
-*   `labs/04_wizualizacja_3D/` – Zaawansowane transformacje układów współrzędnych i "zamiatanie" (sweep-line) nieregularnych poligonów. Zawiera wbudowane na żywo wykresy `matplotlib` z naprowadzaniem predykcyjnym (ProNav).
+*   `labs/04_wizualizacja_3D/` – Zaawansowane transformacje układów współrzędnych i "zamiatanie" (sweep-line) nieregularnych poligonów. Zawiera wbudowane na żywo wykresy `matplotlib` z naprowadzaniem predykcyjnym.
 *   `labs/05_uklady_autonomiczne/` – Robotyka roju (Swarm Robotics). Skrypty i bash-owe instalatory łączące się z klastrami od 3 do 8 dronów, implementujące hybrydowy model Cuckera-Smale'a dla zachowań emergentnych.
+
+### Pliki w katalogu głównym
+
+| Plik | Opis |
+|---|---|
+| `generate_euler_gif.py` | animacja obrotów roll/pitch/yaw: zapisuje 180 klatek do `slides/images/euler_frames/` i `euler_angles.gif`; uruchamiać z katalogu głównego. Funkcje: `get_rot_x(phi)`, `get_rot_y(theta)`, `get_rot_z(psi)` – macierze obrotu wokół osi X, Y, Z; `update(frame)` – rysuje klatkę animacji |
+| `euler_angles.gif` | wynik `generate_euler_gif.py` |
+| `requirements.txt` | zależności skryptów (DroneKit, pymavlink, matplotlib, numpy) |
+| `requirements-sitl.txt` | dodatkowo pexpect i MAVProxy, gdy SITL startuje z tego venv |
+| `requirements-dev.txt` | pytest do testów areny |
+| `ROADMAP.md` | plan przygotowania materiałów kursu |
 
 ---
 

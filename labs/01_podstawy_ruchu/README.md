@@ -44,3 +44,17 @@ Ten skrypt wprowadza matematykę sferyczną do planowania trajektorii.
    ```bash
    cd ~/ardupilot/ArduCopter
    sim_vehicle.py --console --map
+
+## Spis skryptów i funkcji
+
+Uruchamianie: przy działającym SITL, z tego katalogu: `python 01_start.py` (skrypty same dopisują katalog główny repozytorium do `sys.path`).
+
+| Skrypt | Funkcja | Opis |
+|---|---|---|
+| `01_start.py` | `main()` | połączenie z SITL, oczekiwanie na GPS, uzbrojenie, start, zawis 5 s i powrót (`RTL`) |
+| `02_trajectory.py` | `get_location_metres(original_location, d_north, d_east)` | nowy punkt GPS przesunięty o (N, E) metrów |
+| `02_trajectory.py` | `get_distance_metres(loc1, loc2)` | przybliżona odległość dwóch punktów GPS w metrach |
+| `02_trajectory.py` | `arm_and_takeoff(vehicle, target_altitude)` | standardowa procedura uzbrojenia i startu |
+| `02_trajectory.py` | `main()` | przelot po punktach trajektorii w trybie `GUIDED` |
+
+Instrukcje: `kurs/KPTLD_26_27/instrukcje/KPTLD_01_SETUP.docx`, `KPTLD_02_SITL.docx`.

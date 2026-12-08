@@ -43,3 +43,18 @@ Skrypt łączy generowanie losowego grafu z podstawowymi rozwiązaniami logistyc
 Aby zobaczyć misję, po uruchomieniu symulatora i odpaleniu skryptu w `venv`, należy w konsoli symulatora (`MAV>`) wpisać komendę:
 ```bash
 wp list
+
+## Spis skryptów i funkcji
+
+| Skrypt | Funkcja | Opis |
+|---|---|---|
+| `05_scan_area.py` | `get_location_meters(original_location, d_north, d_east)` | nowy punkt GPS przesunięty o (N, E) metrów |
+| `05_scan_area.py` | `clear_mission(vehicle)` | czyści misję zapisaną w autopilocie |
+| `05_scan_area.py` | `generate_lawnmower_mission(vehicle, start_loc, width, length, swath_width, altitude)` | wyznacza i wysyła ścieżkę „kosiarki” pokrywającą prostokąt |
+| `05_scan_area.py` | `main()` | start i wykonanie misji w trybie `AUTO` |
+| `06_tsp_mission.py` | `get_location_meters(...)` | jak wyżej |
+| `06_tsp_mission.py` | `distance_2d(p1, p2)` | odległość euklidesowa punktów (x, y) |
+| `06_tsp_mission.py` | `clear_mission(vehicle)` | czyści misję |
+| `06_tsp_mission.py` | `generate_random_points(num_points, max_north, max_east)` | losowe punkty dostaw |
+| `06_tsp_mission.py` | `solve_tsp_nearest_neighbor(start_point, points)` | kolejność odwiedzin: zachłanny najbliższy sąsiad |
+| `06_tsp_mission.py` | `main()` | wysłanie i wykonanie misji kurierskiej |

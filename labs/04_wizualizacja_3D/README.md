@@ -53,3 +53,20 @@ Aby w pełni docenić te skrypty, wymagane jest jednoczesne śledzenie mapy MAVP
 1. Uruchom symulator: `sim_vehicle.py --console --map`
 2. Włącz radar: `param set ADSB_TYPE 1` -> wciśnij Enter -> wpisz `reboot`
 3. W środowisku wirtualnym: `python 07_b_pursuit.py`
+
+## Spis skryptów i funkcji
+
+Uwaga: plik opisany wyżej jako `07_a_polygon_scan.py` nazywa się w repozytorium `07_a_polygon_search.py`.
+
+| Skrypt | Funkcja | Opis |
+|---|---|---|
+| `07_a_polygon_search.py` | `get_location_meters(original_location, d_north, d_east)` | nowy punkt GPS przesunięty o (N, E) metrów |
+| `07_a_polygon_search.py` | `main()` | zamiatanie nieregularnego poligonu z wykresem 3D na żywo |
+| `07_b_pursuit.py` | `get_location_meters(...)` | jak wyżej |
+| `07_b_pursuit.py` | `send_ned_velocity(vehicle, velocity_x, velocity_y, velocity_z)` | komenda prędkości w układzie NED (`SET_POSITION_TARGET_LOCAL_NED`) |
+| `07_b_pursuit.py` | `spoof_adsb_target(vehicle, target_gps)` | fałszywy sygnał ADS-B, by cel był widoczny na mapie GCS |
+| `07_b_pursuit.py` | `main()` | pościg predykcyjny (lead pursuit) za uciekającym celem |
+| `07_c_cylinder_scan.py` | `get_location_meters(...)` | jak wyżej |
+| `07_c_cylinder_scan.py` | `get_distance_ned(loc1, loc2)` | odległość (N, E) w metrach między punktami GPS |
+| `07_c_cylinder_scan.py` | `draw_3d_building(ax, center_n, center_e, size_n, size_e, height)` | prostopadłościan budynku na wykresie 3D |
+| `07_c_cylinder_scan.py` | `main()` | inspekcja budynku: orbity wokół niego na kolejnych wysokościach (skan cylindryczny) |
