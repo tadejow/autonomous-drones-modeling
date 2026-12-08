@@ -88,9 +88,14 @@ class SitlBackend:
         vehicle = connect(address, wait_ready=True, timeout=self.config.sitl.connect_timeout_s)
         # BATT_FS_*, WPNAV_SPEED etc. come from arena.parm at SITL start; setting them here again
         # timed out with six vehicles connecting at once ("timeout setting parameter WPNAV_SPEED").
-        if self.config.sitl.wind_speed_mps > 0:
-            vehicle.parameters["SIM_WIND_SPD"] = self.config.sitl.wind_speed_mps
-            vehicle.parameters["SIM_WIND_DIR"] = self.config.sitl.wind_direction_deg
+        # Wind: written only when it differs from the simulator's current value (the parameters are
+        # already downloaded by wait_ready), so calm matches cost nothing and a calm match after a
+        # windy one really switches the wind off again.
+        for name, value in (("SIM_WIND_SPD", self.config.sitl.wind_speed_mps),
+                            ("SIM_WIND_DIR", self.config.sitl.wind_direction_deg)):
+            current = vehicle.parameters.get(name)
+            if current is not None and abs(float(current) - value) > 1e-3:
+                vehicle.parameters[name] = value
         self._request_position_rate(vehicle)
         drone_id = slot.drone_id
 

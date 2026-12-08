@@ -75,3 +75,38 @@ def test_telemetry_delay_is_measured_against_the_autopilot_clock(sitl) -> None:
     backend._store_position(1, _message(config, 0.0, 0.0, -15.0, 0.0, 2000), received=101.0)
     backend._store_position(1, _message(config, 0.0, 0.0, -15.0, 0.0, 3000), received=102.8)  # 0.8 s late
     assert backend.diagnostics()["telemetry_lag_max_s"] == pytest.approx(0.8, abs=1e-6)
+
+
+class _FakeVehicle:
+    def __init__(self, parameters: dict) -> None:
+        self.writes: list[tuple[str, float]] = []
+        self.message_factory = SimpleNamespace(command_long_encode=lambda *args: args)
+        outer = self
+
+        class _Params(dict):
+            def __setitem__(self, key, value) -> None:
+                outer.writes.append((key, value))
+                super().__setitem__(key, value)
+
+        self.parameters = _Params(parameters)
+
+    def send_mavlink(self, _message) -> None:
+        pass
+
+    def on_message(self, _name):
+        return lambda function: function
+
+
+@pytest.mark.parametrize(("current", "wanted", "writes"), [
+    ({"SIM_WIND_SPD": 0.0, "SIM_WIND_DIR": 0.0}, (0.0, 0.0), []),             # calm stays calm: no writes
+    ({"SIM_WIND_SPD": 0.0, "SIM_WIND_DIR": 0.0}, (5.0, 90.0), [("SIM_WIND_SPD", 5.0), ("SIM_WIND_DIR", 90.0)]),
+    ({"SIM_WIND_SPD": 5.0, "SIM_WIND_DIR": 90.0}, (0.0, 90.0), [("SIM_WIND_SPD", 0.0)]),  # wind switched off
+])
+def test_wind_is_written_only_when_it_changes(sitl, monkeypatch, current, wanted, writes) -> None:
+    config = ArenaConfig().with_overrides(sitl={"wind_speed_mps": wanted[0], "wind_direction_deg": wanted[1]})
+    vehicle = _FakeVehicle(dict(current))
+    monkeypatch.setattr(sitl, "connect", lambda *args, **kwargs: vehicle)
+    monkeypatch.setattr(sitl, "mavutil", SimpleNamespace(mavlink=SimpleNamespace(MAV_CMD_SET_MESSAGE_INTERVAL=511)))
+    backend = sitl.SitlBackend(config)
+    backend._connect_one(backend.slots[1])
+    assert vehicle.writes == writes
