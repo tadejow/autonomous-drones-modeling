@@ -1,51 +1,63 @@
-# Pipeline - Architektura Autonomicznych Dronów
+# Pipeline – architektura autonomicznych dronów
 
-Katalog `pipeline` zawiera ujednolicony, zgodny ze standardami inżynierii oprogramowania (ISO) zbiór modułów do symulacji, kontroli i wizualizacji bezzałogowych statków powietrznych (BSP). Kod ten zastępuje i rozwija skrypty szkoleniowe z fazy POC (`labs/01`-`labs/05`).
+Katalog `pipeline` to pakiet Pythona z modułami do symulacji, sterowania i wizualizacji bezzałogowych statków powietrznych (BSP). Kod zastępuje i rozwija skrypty szkoleniowe z fazy POC (`labs/01`–`labs/05`). Wszystkie moduły uruchamiamy z **katalogu głównego repozytorium** (`python -m pipeline.<moduł>`).
 
-## Struktura Pakietu
+| Pakiet | Zawartość | README |
+|---|---|---|
+| ⚔️ **`drones_battle`** | **Arena „Walki Dronów”** – turniej strategii studentów 3 vs 3 / 5 vs 5 | [`drones_battle/README.md`](drones_battle/README.md) |
+| `core` | `VehicleManager`: połączenie DroneKit, start, powrót | [`core/README.md`](core/README.md) |
+| `math` | geodezja GPS ↔ NED ↔ ENU, trajektorie, TSP | [`math/README.md`](math/README.md) |
+| `missions` | gotowe misje (serce, wiatr, poszukiwania z TSP) | [`missions/README.md`](missions/README.md) |
+| `swarm` | model roju Cuckera–Smale'a | [`swarm/README.md`](swarm/README.md) |
+| `visualization` | `DronePlotter`: wykres 3D lotu na żywo | [`visualization/README.md`](visualization/README.md) |
+| `__init__.py` | znacznik pakietu | – |
+
+---
+
+## ⚔️ Arena „Walki Dronów” (`pipeline.drones_battle`)
+
+Projekt końcowy kursu. Studenci piszą jedną funkcję `compute_commands`, a arena wywołuje ją 10 razy na sekundę, pilnuje zasad gry (sędzia z ciągłą detekcją kolizji), ogranicza prędkości (Safety Limiter), uruchamia kod studentów w piaskownicy i rysuje walkę w 3D. Fizyka: szybki model kinematyczny (działa także na Windows) albo ArduPilot SITL.
+
+![Atakujący omijają straż](drones_battle/examples/03_hunters_evade_tricksters.gif)
+
+```bash
+python -m pipeline.drones_battle.arena_gui                                # GUI: drużyny studentów, walki, turnieje
+python -m pipeline.drones_battle.arena_orchestrator --backend kinematic  # jeden mecz z podglądem 3D, bez SITL
+python -m pipeline.drones_battle.tournament --rounds 10                  # turniej drużyn przykładowych
+python -m pipeline.drones_battle.replay latest                           # powtórka ostatniego meczu
+python -m pytest pipeline/drones_battle/tests                            # testy (bez SITL)
+```
+
+Zasady gry, API dla studentów, architektura, matematyka i SITL: [`drones_battle/README.md`](drones_battle/README.md). Jak studenci zgłaszają drużyny: [`drones_battle/student_teams/README.md`](drones_battle/student_teams/README.md).
+
+---
+
+## Pozostałe pakiety w skrócie
 
 ### `pipeline.core`
-Moduł odpowiedzialny za absolutne podstawy sprzętowe i protokolarne.
-- **`VehicleManager`** (w `vehicle_manager.py`): Klasa zarządzająca połączeniem telemetrycznym z dronem za pomocą biblioteki `dronekit`. 
-  - `__init__(connection_string, baud)`: Łączy się ze wskazanym adresem i portem UDP/TCP (domyślnie `udp:127.0.0.1:14550`).
-  - `arm_and_takeoff(target_altitude)`: Bezpieczna sekwencja uzbrajania (Pre-Arm checks) i startu (Takeoff) na określoną wysokość.
-  - `rtl_and_close()`: Powrót do miejsca startu (Return To Launch) i bezpieczne zamknięcie połączenia MAVLink.
-  - `get_vehicle()`: Zwraca surowy obiekt pojazdu (`Vehicle`) dla zaawansowanych modyfikacji.
+- **`VehicleManager`** (`vehicle_manager.py`): połączenie z dronem przez DroneKit (domyślnie `udp:127.0.0.1:14550`), `arm_and_takeoff(target_altitude)`, `rtl_and_close()`, `get_vehicle()`.
 
 ### `pipeline.math`
-Moduł agregujący wszystkie narzędzia matematyczne wymagane do zaawansowanych misji.
-- **`trajectory.py`**:
-  - `generate_helix(radius, altitude_step, num_points)`: Zwraca punkty (x,y,z) opisujące linię śrubową.
-  - `generate_polygon_scan(points, spacing)`: Prototyp wyznaczania punktów pokrycia poligonu algorytmem ray-casting.
-- **`physics.py`**:
-  - `get_location_meters(original_location, d_north, d_east)`: Przelicza przesunięcie w metrach (NED) na wektor współrzędnych geograficznych (GPS / WGS84).
-- **`algorithms.py`**:
-  - `tsp_nearest_neighbor(points, start_idx)`: Heurystyczne rozwiązanie Problemu Komiwojażera ułatwiające optymalizację punktów nawigacyjnych (Waypoints).
+- **`geodesy.py`**: `gps_to_ned`, `ned_to_gps`, `ned_to_enu`, `haversine_m`, `GeoOrigin` – bez zależności od DroneKit, używane przez `physics.py` i arenę.
+- **`physics.py`**: `get_location_meters(original_location, d_north, d_east)` – przesunięcie GPS o wektor w metrach.
+- **`trajectory.py`**: `generate_helix(radius, altitude_step, num_points)`, `generate_polygon_scan(points, spacing)`.
+- **`algorithms.py`**: `tsp_nearest_neighbor(points, start_idx)`, `ray_casting_coverage(polygon_points, line_spacing)`.
 
 ### `pipeline.missions`
-Wysokopoziomowe definicje zadań wykorzystujące obiekty z modułów `core` i `math`.
-- **`pursuit.py` (Misja pościgu)**: Algorytm *Lead Pursuit* – przewidywanie przyszłej pozycji uciekającego celu (oznaczonego ikoną balonu) i dążenie do przechwycenia. 
-  - Używa własnego obiektu `DronePlotter` i spoofingu MAVLink (fałszywe komunikaty ADS-B `spoof_adsb_target`) do wizualizowania celu na mapach GCS.
-- **`search_rescue.py` (Misja poszukiwawczo-ratownicza)**: Pokazuje, jak w praktyce wstrzyknąć punkty wygenerowane przez `tsp_nearest_neighbor` do sterownika, wizualizując ten proces.
-- **`physics_demo.py` (Demonstracja wiatru)**: Startuje i rejestruje dokładny wpływ wektora wiatru (SIM_WIND_SPD) na *Attitude* (Pitch, Roll, Yaw). Dron fizycznie przechyla się, aby skompensować zniesienie.
+- **`heart_trajectory.py`**: lot po krzywej serca z podglądem z góry.
+- **`physics_demo.py`**: wpływ wiatru (`SIM_WIND_SPD`, `SIM_WIND_DIR`) na przechył (roll, pitch, yaw).
+- **`search_rescue.py`**: skan punktów w kolejności TSP z wizualizacją.
+
+Pościg predykcyjny z fałszywym celem ADS-B (`spoof_adsb_target`) jest w `labs/04_wizualizacja_3D/07_b_pursuit.py`, a jego matematykę wykorzystuje arena (`drones_battle/strategy_utils.py`).
 
 ### `pipeline.visualization`
-Narzędzia analityczne i plotery działające w czasie rzeczywistym.
-- **`plotter.py`**: 
-  - Klasa `DronePlotter(title, trail_length)`: Obudowuje `matplotlib.pyplot` w wygodny menedżer perspektywy 3D.
-  - `set_view(elev, azim)`: Obraca wirtualną kamerę, co pozwala m.in. na dokładną obserwację "bujania" na wietrze (w połączeniu z wektorem przechyłu).
-  - `update(drone_pos, target_pos, balloon_icon, attitude)`: Metoda dodająca nową ramkę. Buforuje historię lotu (`deque`), rysując ciągły, wydłużony ślad po którym poruszał się obiekt, a przekazanie kątów `attitude` rysuje dodatkowy wektor ułatwiający obserwację zjawisk fizycznych.
+- **`DronePlotter(title, trail_length)`**: `set_view(elev, azim)`, `update(drone_pos, target_pos, balloon_icon, attitude)`, `close()`.
 
 ### `pipeline.swarm`
-Systemy wieloagentowe.
-- **`cucker_smale.py`**:
-  - Implementacja flokowania. Agenci (Drony) aktualizują swoje prędkości zależnie od położenia sąsiadów, realizując funkcje separacji, aliniacji i kohezji.
+- **`cucker_smale.py`**: `CuckerSmaleBoid` (dopasowanie prędkości do sąsiadów), `SwarmManager` (krok całego roju).
 
-### `pipeline.drones_battle`
-Turniej „Walki Dronów 3 vs 3” (atakujący kontra obrońcy) na 6 instancjach SITL lub na szybkim modelu kinematycznym: orkiestrator, sędzia z ciągłą detekcją kolizji, Safety Limiter, piaskownica dla kodu studentów, wizualizacja 3D, powtórki i turniej każdy z każdym. Szczegóły w `pipeline/drones_battle/README.md`.
-
-### `pipeline.math.geodesy`
-Czyste (bez DroneKit) przeliczenia GPS ↔ NED ↔ ENU używane przez `physics.py` i `drones_battle`.
+---
 
 ## Jak zacząć?
-Zajrzyj do katalogu `scripts/` (w głównym drzewie projektu), gdzie umieszczone zostały skrypty powłoki uruchamiające odpowiednie symulacje, np. `launch_single.sh` lub `launch_swarm_split.sh`. Następnie uruchamiaj moduły poprzez standardowe wykonanie np. `python -m pipeline.missions.physics_demo`.
+
+Uruchom SITL skryptem z `scripts/` (np. `scripts/launch_single.sh`), a potem moduł, np. `python -m pipeline.missions.physics_demo`. Arena na modelu kinematycznym nie potrzebuje SITL.
