@@ -40,17 +40,23 @@ if matplotlib.get_backend().lower() != "agg":
 
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 
 from pipeline.drones_battle.core.config import ArenaConfig, load_config  # noqa: E402
 from pipeline.math.geodesy import ned_to_enu  # noqa: E402
 
-TEAM_COLORS = {"attackers": "red", "defenders": "blue"}
+TEAM_COLORS = {"attackers": "#d62728", "defenders": "#1f77b4"}
+TEAM_LABELS = {"attackers": "Attackers", "defenders": "Defenders"}
+WALL_COLOR = (0.96, 0.97, 0.98, 1.0)
+GROUND_COLOR = (0.88, 0.93, 0.86, 1.0)
+GRID_COLOR = (0.55, 0.55, 0.55, 0.35)
 TITLE_BAR_PX = 32
 DELAY_SMOOTHING = 0.2
 
 matplotlib.rcParams["figure.raise_window"] = False  # do not pull the window to the front on every update
 LAYOUT_RETRIES_S = (0.0, 1.0, 3.0)
-DEAD_COLOR = "gray"
+DEAD_COLOR = "#8c8c8c"
+LABEL_OFFSET_M = 2.5  # drone number drawn this far above (3D) or north of (map) the marker
 
 
 def _sphere(center_enu: tuple[float, float, float], radius: float, steps: int = 14) -> tuple[np.ndarray, ...]:
@@ -127,6 +133,7 @@ class ArenaVisualizer:
         self.trail_length = trail_length or viz.trail_length
         self.topdown = viz.topdown if topdown is None else topdown
         self.pause_s = viz.pause_s
+        self.drone_labels = viz.drone_labels
         self.target_enu = ned_to_enu(self.config.game.target_ned)
         self.history: dict[int, deque[tuple[float, float, float]]] = {}
 
@@ -142,7 +149,7 @@ class ArenaVisualizer:
             dpi = float(matplotlib.rcParams["figure.dpi"])
             figsize = (width / dpi, (height - 40) / dpi)
         self.fig = plt.figure(figsize=figsize)
-        self.fig.subplots_adjust(left=0.0, right=1.0, bottom=0.14, top=0.84, wspace=0.0)
+        self.fig.subplots_adjust(left=0.0, right=1.0, bottom=0.1, top=0.88, wspace=0.0)
         try:
             self.fig.canvas.manager.set_window_title(title)
         except AttributeError:
@@ -165,8 +172,10 @@ class ArenaVisualizer:
                                         animated=self._blit)
         self.trails: dict[tuple[int, int], Any] = {}
         self.markers: dict[tuple[int, int], Any] = {}
+        self.labels: dict[tuple[int, int], Any] = {}
         self.hit_lines = [self._new_line(ax, marker="x", color="black", markersize=14, mew=3, linestyle="")
                           for ax in self._axes()]
+        self._add_legend()
         self._delay: Optional[float] = None
         self._max_delay = 0.0
         self._frame_times: deque[float] = deque(maxlen=20)
@@ -229,7 +238,7 @@ class ArenaVisualizer:
 
     def _setup_3d(self, ax: Any, title: str, azim: float) -> None:
         (x0, x1), (y0, y1), (z0, z1) = self._limits()
-        ax.set_title(title)
+        ax.set_title(title, fontsize=11, pad=0)
         ax.set_xlim(x0, x1)
         ax.set_ylim(y0, y1)
         ax.set_zlim(z0, z1)
@@ -237,9 +246,16 @@ class ArenaVisualizer:
             ax.set_box_aspect((x1 - x0, y1 - y0, 2.5 * (z1 - z0)), zoom=1.4)
         except TypeError:
             ax.set_box_aspect((x1 - x0, y1 - y0, 2.5 * (z1 - z0)))
-        ax.set_xlabel("East (m)")
-        ax.set_ylabel("North (m)")
-        ax.set_zlabel("Up (m)")
+        ax.set_xlabel("East (m)", fontsize=9, labelpad=2)
+        ax.set_ylabel("North (m)", fontsize=9, labelpad=2)
+        ax.set_zlabel("Up (m)", fontsize=9, labelpad=0)
+        ax.set_zticks(np.linspace(z0, z1, 3))  # the altitude axis is short on screen: few ticks, no overlap
+        ax.tick_params(labelsize=8, pad=0)
+        ax.xaxis.set_pane_color(WALL_COLOR)
+        ax.yaxis.set_pane_color(WALL_COLOR)
+        ax.zaxis.set_pane_color(GROUND_COLOR)  # the z pane is the ground under the arena
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            axis._axinfo["grid"].update(color=GRID_COLOR, linewidth=0.5)
         ax.view_init(elev=20.0, azim=azim)
         try:
             ax.set_proj_type("persp", focal_length=0.5)
@@ -273,6 +289,22 @@ class ArenaVisualizer:
         if exclusion > 0:
             ax.add_patch(plt.Circle((tx, ty), exclusion, color="blue", fill=False, alpha=0.3, linestyle="--"))
 
+    def _add_legend(self) -> None:
+        """Static legend (team colours and symbols); drawn once into the cached background."""
+        handles = [
+            Line2D([], [], marker="o", color=color, linewidth=1.5, markersize=8, markeredgecolor="white",
+                   label=TEAM_LABELS[team])
+            for team, color in TEAM_COLORS.items()
+        ]
+        handles += [
+            Line2D([], [], marker="X", color=DEAD_COLOR, linestyle="", markersize=8, label="Shot down"),
+            Line2D([], [], marker="x", color="black", linestyle="", markersize=8, mew=2, label="Collision"),
+            Line2D([], [], marker="*", color="gold", markeredgecolor="black", linestyle="", markersize=12,
+                   label="Target"),
+        ]
+        self.fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.0), ncol=len(handles),
+                        frameon=False, fontsize=9, handletextpad=0.4, columnspacing=1.8)
+
     def _axes(self) -> list[Any]:
         return [ax for ax in (self.ax_def, self.ax_att, self.ax_top) if ax is not None]
 
@@ -286,8 +318,14 @@ class ArenaVisualizer:
         if (0, drone_id) in self.markers:
             return
         for index, ax in enumerate(self._axes()):
-            self.trails[(index, drone_id)] = self._new_line(ax, linestyle="--", linewidth=1.0)
-            self.markers[(index, drone_id)] = self._new_line(ax, marker="o", markersize=8, linestyle="")
+            self.trails[(index, drone_id)] = self._new_line(ax, linestyle="-", linewidth=1.3, alpha=0.6)
+            self.markers[(index, drone_id)] = self._new_line(ax, marker="o", markersize=9, linestyle="",
+                                                             markeredgecolor="white", markeredgewidth=1.0)
+            if self.drone_labels:
+                style: dict[str, Any] = dict(fontsize=8, fontweight="bold", ha="center", va="bottom",
+                                             animated=self._blit)
+                position = (0.0, 0.0) if ax is self.ax_top else (0.0, 0.0, 0.0)
+                self.labels[(index, drone_id)] = ax.text(*position, str(drone_id), **style)
 
     # ------------------------------------------------------------------ drawing
     def _team(self, drone_id: int, state: dict[str, Any]) -> str:
@@ -307,14 +345,21 @@ class ArenaVisualizer:
             self._ensure_artists(drone_id)
             for index, ax in enumerate(self._axes()):
                 line, marker = self.trails[(index, drone_id)], self.markers[(index, drone_id)]
+                label = self.labels.get((index, drone_id))
                 if ax is self.ax_top:
                     line.set_data(xs, ys)
                     marker.set_data([east], [north])
+                    if label is not None:
+                        label.set_position((east, north + LABEL_OFFSET_M))
                 else:
                     line.set_data_3d(xs, ys, zs)
                     marker.set_data_3d([east], [north], [up])
+                    if label is not None:
+                        label.set_position_3d((east, north, up + LABEL_OFFSET_M))
                 line.set_color(color)
                 marker.set_color(color)
+                if label is not None:
+                    label.set_color(color)
                 marker.set_marker("o" if alive else "X")
         if hud:
             self._render_hud(hud)
@@ -363,6 +408,8 @@ class ArenaVisualizer:
             axes[index].draw_artist(line)
         for (index, _), marker in self.markers.items():
             axes[index].draw_artist(marker)
+        for (index, _), label in self.labels.items():
+            axes[index].draw_artist(label)
         for ax, line in zip(axes, self.hit_lines):
             ax.draw_artist(line)
         for text in (self.hud_text, self.events_text, self.stats_text):
