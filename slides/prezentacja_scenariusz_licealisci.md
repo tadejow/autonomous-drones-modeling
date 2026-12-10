@@ -2,18 +2,21 @@
 
 Uzupełnienie `prezentacja_scenariusz.md`: tylko to, co nowe. ~70 stron PDF (z odsłonami), ale wiele slajdów to obrazek + jedno zdanie.
 
-## Rytm (45 min)
+## Rytm (maks. 55 min z pytaniami)
+
+Wersja skrócona: 44 slajdy (52 strony PDF z odsłonami). Wycięte: MAVLink, Pre-Arm, architektura GCS/SITL, schemat quadcoptera, układy współrzędnych (kula, elipsoida, NED), dyskretyzacja, podmuch, metry z GPS, część slajdów o TSP, pościgu, inspekcji i roju. Wszystko jest w historii gita i w `main.tex`.
 
 | Część | Czas | Uwagi |
 |---|---|---|
 | Zagadka + mapa misji | 3 min | głosowanie rękami A/B/C/D, **nie zdradzać odpowiedzi** (wraca w Misji 3) |
-| Wstęp + podstawy ruchu | 8 min | jeśli brakuje czasu: szybko przez MAVLink, Pre-Arm, kulę/elipsoidę |
+| Wstęp + pierwszy lot + serce | 7 min | |
 | Misja 1: wiatr | 5 min | pytanie o kąt: niech zgadują liczbą, potem odsłona (25°) |
-| Misje 2–4 | 10 min | „Znajdź błąd!” – daj 20 s na szukanie; „Wzdłuż czy w poprzek?” – głosowanie |
-| Misje 5–6 | 6 min | „Celować gdzie JEST czy gdzie BĘDZIE?” – głosowanie przed odsłoną |
-| Misje 7–8 | 6 min | „Gdzie w przyrodzie to widzieliście?” (szpaki, ławice ryb, ruch uliczny) |
-| Misja 9: arena | 5 min | „Jaką taktykę wybralibyście?” przed GIF-ami; na końcu „Kto napisze drużynę, która pokona hunters?” |
-| Tabela + pytania | 2 min + Q&A | |
+| Misje 2–4 | 11 min | „Znajdź błąd!”: daj 20 s na szukanie; „Wzdłuż czy w poprzek?”: głosowanie |
+| Misje 5–6 | 7 min | „Celować gdzie JEST czy gdzie BĘDZIE?”: głosowanie przed odsłoną |
+| Misje 7–8 | 7 min | „Gdzie w przyrodzie to widzieliście?” (szpaki, ławice ryb, ruch uliczny) |
+| Misja 9: arena | 6 min | „Jaką taktykę wybralibyście?” przed GIF-ami |
+| Tabela + podsumowanie | 2 min | |
+| Pytania | do 7 min | |
 
 ## Pytania do sali i odpowiedzi
 

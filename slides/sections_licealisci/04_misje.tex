@@ -36,19 +36,6 @@
     \end{columns}
 \end{frame}
 
-\begin{frame}{\misja{2}Ciekawostka: ile metrów ma jeden stopień?}
-    \begin{center}
-        \includegraphics[height=0.56\textheight]{figures/06_rys3_metry_gps.png}
-    \end{center}
-    \vspace{-0.1cm}
-    \small
-    GPS podaje pozycję w stopniach, a dron musi lecieć w metrach. $1^\circ$ szerokości to zawsze ok. 111 km, ale $1^\circ$ długości to $111\text{ km}\cdot\cos\varphi$:
-    na równiku 111 km, we \textbf{Wrocławiu} ($\varphi = 51{,}1^\circ$) już tylko \textbf{69,9 km}, na biegunie 0.
-    \vspace{0.15cm}
-
-    \zlekcji{cosinus -- równoleżniki są tym krótsze, im bliżej bieguna.}
-\end{frame}
-
 \begin{frame}{\misja{2}Znajdź błąd!}
     \begin{columns}[c]
         \begin{column}{0.32\textwidth}
@@ -74,57 +61,12 @@
 \end{frame}
 
 % ---------------- MISJA 3: TSP ----------------
-\begin{frame}{\misja{3}Kurier: Problem Komiwojażera}
-    Ratownik szukający zaginionej osoby nie lata losowo, a kurier nie rozwozi paczek w przypadkowej kolejności.
-    Aby zminimalizować czas przelotu między punktami, system rozwiązuje Problem Komiwojażera (TSP -- \textit{Traveling Salesperson Problem}).
-
-    \vspace{0.2cm}
-    \begin{columns}
-        \column{0.4\textwidth}
-        \begin{center}
-        \begin{tikzpicture}[scale=0.85, every node/.style={circle, draw, minimum size=0.4cm, inner sep=1pt, font=\scriptsize}]
-            \node[fill=blue!20] (S) at (0, 0) {S};
-            \node (1) at (-1, 1.5) {1};
-            \node (2) at (1.5, 1.5) {2};
-            \node (3) at (2.5, 0.5) {3};
-            \node (4) at (1.2, 0.2) {4};
-            \node (5) at (2, -1.5) {5};
-            \node (6) at (0, -1.5) {6};
-            \node (7) at (-1.5, -0.5) {7};
-            \begin{scope}[gray!40, dashed, very thin]
-                \draw (S) -- (2); \draw (S) -- (3); \draw (S) -- (4); \draw (S) -- (5);
-                \draw (1) -- (4); \draw (1) -- (7); \draw (1) -- (6);
-                \draw (2) -- (5); \draw (2) -- (6); \draw (2) -- (7);
-                \draw (3) -- (6); \draw (3) -- (7); \draw (4) -- (6);
-                \draw (4) -- (7); \draw (5) -- (7);
-            \end{scope}
-            \draw[->, thick, blue] (S) -- (1);
-            \draw[->, thick, blue] (1) -- (2);
-            \draw[->, thick, blue] (2) -- (3);
-            \draw[->, thick, blue] (3) -- (4);
-            \draw[->, thick, blue] (4) -- (5);
-            \draw[->, thick, blue] (5) -- (6);
-            \draw[->, thick, blue] (6) -- (7);
-            \draw[->, thick, blue] (7) -- (S);
-        \end{tikzpicture}
-        \end{center}
-
-        \column{0.6\textwidth}
-        \small
-        \textbf{Jak działa algorytm TSP?} \\
-        Kiedy dron otrzymuje wiele punktów do zbadania, szuka najkrótszej drogi odwiedzającej każdy z nich.
-        \begin{itemize}
-            \item \textbf{Heurystyki (np. Najbliższy Sąsiad):} Zawsze leć do najbliższego, nieodwiedzonego punktu. Bardzo szybki, ale nie zawsze optymalny.
-            \item \textbf{Algorytmy dokładne:} Przeliczają wszystkie ścieżki i szukają globalnego minimum. Stosuje się je, gdy punktów jest niewiele.
-        \end{itemize}
-    \end{columns}
-\end{frame}
 
 \begin{frame}{\misja{3}Odpowiedź na zagadkę}
     \begin{columns}[c]
         \begin{column}{0.36\textwidth}
             \small
-            Pierwszy adres wybieramy na 20 sposobów, drugi na 19, trzeci na 18\dots
+            To słynny \textbf{Problem Komiwojażera} (TSP). Pierwszy adres wybieramy na 20 sposobów, drugi na 19, trzeci na 18\dots
             \[ \frac{20!}{2} \approx 1{,}2\cdot 10^{18}\ \text{tras} \]
             (dzielimy przez 2, bo trasa wspak ma tę samą długość).
 
@@ -145,37 +87,13 @@
     \end{columns}
 \end{frame}
 
-\begin{frame}{\misja{3}Sprytny skrót: „leć do najbliższego”}
-    \begin{center}
-        \includegraphics[width=\linewidth]{figures/07_rys2_najblizszy_sasiad.png}
-    \end{center}
-    \small Zamiast sprawdzać miliardy tras, dron w każdym kroku leci do najbliższego nieodwiedzonego punktu. Liczy się to w mgnieniu oka -- ale czy daje najkrótszą trasę?
-\end{frame}
-
-\begin{frame}{\misja{3}Skrzyżowania to strata czasu}
+\begin{frame}{\misja{3}Jak znaleźć dobrą trasę w ułamku sekundy?}
     \begin{center}
         \includegraphics[width=\linewidth]{figures/07_rys3_porownanie_tras.png}
     \end{center}
     \small
-    „Najbliższy sąsiad” dał trasę o \textbf{27\% dłuższą} od najlepszej. Poprawka \textbf{2-opt}: gdy dwa odcinki trasy się krzyżują, odwróć kawałek między nimi. Skrzyżowanie znika, trasa się skraca -- tu aż do optimum.
-\end{frame}
-
-\begin{frame}{\misja{3}Test na 600 losowych mapach}
-    \begin{columns}[c]
-        \begin{column}{0.34\textwidth}
-            \small
-            8 paczek w kwadracie $200\times200$ m, 600 losowań.
-            \begin{itemize}
-                \item najbliższy sąsiad: średnio \textbf{+7\%},
-                \item po 2-opt: średnio \textbf{+0,6\%}.
-            \end{itemize}
-            \vspace{0.2cm}
-            Prawie optimum, a liczone w milisekundy. Tak działają prawdziwe systemy logistyczne.
-        \end{column}
-        \begin{column}{0.66\textwidth}
-            \includegraphics[width=\linewidth]{figures/07_rys4_statystyka.png}
-        \end{column}
-    \end{columns}
+    Sprytny skrót: \textbf{„leć do najbliższego”} nieodwiedzonego punktu. Liczy się w mgnieniu oka, ale tu dał trasę o \textbf{27\% dłuższą} od najlepszej (lewo).
+    Poprawka \textbf{2-opt}: gdy dwa odcinki trasy się krzyżują, odwróć kawałek między nimi. Skrzyżowanie znika, trasa się skraca -- tu aż do optimum. Tak działają prawdziwe systemy logistyczne.
 \end{frame}
 
 \begin{frame}{\misja{3}Kurier -- nagranie z symulatora}
@@ -186,32 +104,13 @@
 
 % ---------------- MISJA 4: POLIGON ----------------
 \begin{frame}{\misja{4}Teren o dziwnym kształcie}
-    Gdy obszar do przeszukania ma nieregularny kształt (wielokąt), algorytm prowadzi równoległe linie „zamiatania” i szuka, gdzie przecinają krawędzie \textbf{wielokąta}.
-    \vspace{0.2cm}
-
+    \small
+    Gdy obszar do przeszukania ma nieregularny kształt, algorytm prowadzi równoległe linie „zamiatania” i szuka, gdzie przecinają krawędzie \textbf{wielokąta}. Punkt przecięcia daje proporcja z trójkątów podobnych.
     \begin{center}
-        \includegraphics[height=0.68\textheight]{figures/08_rys1_zamiatanie.png}
+        \includegraphics[height=0.6\textheight]{figures/08_rys1_zamiatanie.png}
     \end{center}
-\end{frame}
-
-\begin{frame}{\misja{4}Gdzie linia przecina krawędź?}
-    \begin{columns}[c]
-        \begin{column}{0.4\textwidth}
-            \small
-            Znamy końce krawędzi $(N_1,E_1)$ i $(N_2,E_2)$ oraz wysokość linii $N$. Szukamy $E$.
-
-            \vspace{0.2cm}
-            Dwa trójkąty na rysunku są \textbf{podobne}, więc:
-            \[ \frac{E-E_1}{E_2-E_1} = \frac{N-N_1}{N_2-N_1} \]
-            Jedno mnożenie i gotowe -- komputer robi to tysiące razy na sekundę.
-            \vspace{0.3cm}
-
-            \zlekcji{trójkąty podobne, twierdzenie Talesa.}
-        \end{column}
-        \begin{column}{0.6\textwidth}
-            \includegraphics[width=\linewidth]{figures/08_rys2_przeciecie.png}
-        \end{column}
-    \end{columns}
+    \vspace{-0.3cm}
+    \zlekcji{trójkąty podobne, twierdzenie Talesa.}
 \end{frame}
 
 \begin{frame}{\misja{4}Pułapka: teren w kształcie litery U}

@@ -67,30 +67,6 @@
     \end{columns}
 \end{frame}
 
-\begin{frame}{\misja{1}Nagły podmuch: co robi autopilot?}
-    \begin{columns}[c]
-        \begin{column}{0.36\textwidth}
-            \small
-            W chwili $t = 2$ s uderza podmuch 15 m/s.
-            \begin{enumerate}
-                \item Dron zostaje zepchnięty (wykres prędkości skacze).
-                \item Autopilot w ułamku sekundy przechyla go o ok. $25^\circ$.
-                \item Dron wraca nad swój punkt i dalej „opiera się” o wiatr.
-            \end{enumerate}
-            \vspace{0.2cm}
-            W skrypcie co 5 s losujemy nowy wiatr (12--18 m/s, dowolny kierunek) i patrzymy, czy dron utrzyma pozycję.
-            \vspace{0.2cm}
-
-            {\footnotesize\texttt{labs/02\_fizyka\_i\_matematyka/}\\\texttt{04\_physics\_wind.py}}
-        \end{column}
-        \begin{column}{0.64\textwidth}
-            \begin{center}
-            \includegraphics[height=0.8\textheight]{figures/05_rys6_podmuch.png}
-            \end{center}
-        \end{column}
-    \end{columns}
-\end{frame}
-
 \begin{frame}{\misja{1}Wiatr -- nagranie z symulatora}
     \begin{center}
         \gifslot[0.72\textheight]{01_wiatr}{Dron utrzymuje pozycję w losowym wietrze 12--18 m/s (04\_physics\_wind.py). Widać przechył pod wiatr.}
