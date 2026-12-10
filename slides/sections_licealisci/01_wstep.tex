@@ -1,0 +1,189 @@
+\section{Wstęp}
+
+\begin{frame}{Dlaczego drony?}
+    Bezzałogowe statki powietrzne (UAV - \textit{Unmanned Aerial Vehicles}) zrewolucjonizowały wiele dziedzin naszego życia. Ich rosnąca popularność wynika z możliwości wykonywania zadań, które dla ludzi są zbyt niebezpieczne, kosztowne lub czasochłonne.
+    
+    \vspace{0.2cm}
+    \begin{center}
+        \includegraphics[height=0.55\textheight]{screenshots/rodzaje-dronow.jpg}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Przykłady nowoczesnych zastosowań}
+    Współczesne drony to nie tylko zabawki z kamerą, ale zaawansowane latające roboty.
+    \vspace{0.2cm}
+    
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{itemize}
+                \item \textbf{Ratownictwo (SAR):} Błyskawiczne skanowanie obszarów z użyciem kamer termowizyjnych.
+                \item \textbf{Wojsko i zwiad:} Precyzyjne rozpoznanie terenu i minimalizacja ryzyka dla żołnierzy na polu walki.
+                \item \textbf{Rolnictwo:} Mapowanie stanu upraw i precyzyjne opryski.
+                \item \textbf{Logistyka:} Błyskawiczne dostawy paczek i krwi.
+                \item \textbf{Inspekcje przemysłowe:} Monitorowanie turbin i rurociągów.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{center}
+                \includegraphics[width=0.95\textwidth, height=0.35\textheight, keepaspectratio]{screenshots/drony-ratownictwo.jpg} \\[0.2cm]
+                \includegraphics[width=0.45\textwidth, height=0.25\textheight, keepaspectratio]{screenshots/10-zastosowan-dronow.jpg} \hfill
+                \includegraphics[width=0.45\textwidth, height=0.25\textheight, keepaspectratio]{screenshots/drony-w-transporcie.jpg}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Kiedy myślimy o dronach...}
+    \begin{columns}
+        \column{0.45\textwidth}
+        Zazwyczaj wyobrażamy sobie operatora z padem w dłoni (VLOS).
+        \vspace{0.5cm}
+        
+        Jednak w nowoczesnym przemyśle, ratownictwie i logistyce sterowanie ręczne to przeszłość.
+        
+        \column{0.55\textwidth}
+        \begin{center}
+        \begin{tikzpicture}
+            \node[inner sep=0pt, draw=gray, thick] (drone) at (0,0) {\includegraphics[width=0.9\textwidth, height=0.6\textheight, keepaspectratio]{screenshots/drony-2.png}};
+            \node[below=0.15cm of drone, font=\footnotesize] {Od sterowania ręcznego do pełnej autonomii};
+        \end{tikzpicture}
+        \end{center}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Schemat quadcoptera -- jak to działa?}
+    Aby maszyna mogła latać, potrzebuje czterech wirników, które generują ciąg (siłę nośną).
+    \vspace{0.5cm}
+    
+    \begin{center}
+    \begin{tikzpicture}[x=(-150:1cm), y=(0:1cm), z=(90:1cm), scale=1.8]
+        
+        % Środek ciężkości (CoG)
+        \coordinate (O) at (0,0,0);
+        \filldraw[black] (O) circle (1.5pt) node[above right, xshift=2mm, font=\scriptsize] {Środek Masy (CoG)};
+
+        % Ramiona drona (Konfiguracja X)
+        \draw[line width=1.5pt, gray!80, line cap=round] (-1,-1,0) -- (1,1,0);
+        \draw[line width=1.5pt, gray!80, line cap=round] (-1,1,0) -- (1,-1,0);
+        
+        % Silniki i Śmigła (Rysowanie płaskich okręgów w płaszczyźnie XY)
+        \begin{scope}[canvas is xy plane at z=0]
+            \foreach \x/\y/\n/\dir in {-1/-1/1/CW, -1/1/2/CCW, 1/1/3/CW, 1/-1/4/CCW} {
+                \filldraw[darkgray] (\x,\y) circle (0.15); % Silnik
+                \draw[thick, dashed] (\x,\y) circle (0.5); % Zasięg śmigła
+                \node[below, fill=white, inner sep=1pt, yshift=-3mm, font=\tiny] at (\x,\y) {$M_\n$ (\dir)};
+            }
+        \end{scope}
+
+        % Osie Body Frame (Wydłużone)
+        \draw[->, >=stealth, line width=1.2pt, red] (O) -- (2.5,0,0) node[below left, font=\footnotesize] {$X_B$ (Przód)};
+        \draw[->, >=stealth, line width=1.2pt, green!60!black] (O) -- (0,2.5,0) node[above right, font=\footnotesize] {$Y_B$ (Prawa strona)};
+        \draw[->, >=stealth, line width=1.2pt, blue] (O) -- (0,0,-2.5) node[below, font=\footnotesize] {$Z_B$ (Dół)};
+
+        % --- Kąty Eulera z użyciem płaszczyzn 3D ---
+        
+        % Roll (Obrót wokół osi X_B -> Leży w płaszczyźnie YZ)
+        \begin{scope}[canvas is yz plane at x=2.0]
+            \draw[->, >=stealth, red, thick] (0.6, 0) arc (0:270:0.6);
+        \end{scope}
+
+        % Pitch (Obrót wokół osi Y_B -> Leży w płaszczyźnie XZ)
+        \begin{scope}[canvas is xz plane at y=2.0]
+            \draw[->, >=stealth, green!60!black, thick] (0.6, 0) arc (0:-270:0.6);
+        \end{scope}
+
+        % Yaw (Obrót wokół osi Z_B -> Leży w płaszczyźnie XY)
+        \begin{scope}[canvas is xy plane at z=-2.0]
+            \draw[->, >=stealth, blue, thick] (0.6, 0) arc (0:-270:0.6);
+        \end{scope}
+
+        % Etykiety kątów (ustawione pod osiami za pomocą współrzędnych 3D)
+        \node[red, font=\footnotesize, fill=white, inner sep=1pt] at (2.0, 0, -0.8) {Przechylenie / Roll ($\phi$)};
+        \node[green!60!black, font=\footnotesize, fill=white, inner sep=1pt] at (0, 2.0, -0.8) {Pochylenie / Pitch ($\theta$)};
+        \node[blue, font=\footnotesize, fill=white, inner sep=1pt] at (0, 2.0, -3.0) {Odchylenie / Yaw ($\psi$)};
+
+    \end{tikzpicture}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Animacja kątów Eulera}
+    \begin{center}
+        % Parametry: [opcje]{szybkość fps}{ścieżka/plik_bazowy_}{klatka_początkowa}{klatka_końcowa}
+        \animategraphics[loop, autoplay, height=0.7\textheight]{20}{images/euler_frames/frame_}{000}{179}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Czym jest autonomia?}
+    Autonomia w robotyce oznacza, że maszyna sama podejmuje decyzje i wie:
+    \begin{itemize}
+        \item Gdzie się znajduje?
+        \item Gdzie ma polecieć?
+        \item Jak tam dotrzeć, omijając przeszkody?
+    \end{itemize}
+    \vspace{0.5cm}
+    \textbf{Odpowiedzią na te pytania jest matematyka.} Pojęcia z lekcji matematyki i fizyki stają się potężnymi narzędziami, z których korzystają współczesne technologie.
+\end{frame}
+
+\begin{frame}{Architektura Systemu -- Stacja naziemna a Dron}
+    Za lotem autonomicznym stoi uporządkowany podział ról. System sterowania składa się z dwóch głównych komputerów:
+    
+    \vspace{0.5cm}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \textbf{1. Stacja Bazowa (Ground Control Station)}
+            \begin{itemize}
+                \item Np. programy QGroundControl, Mission Planner.
+                \item Odpowiada za planowanie misji (punkty trasy), wyświetlanie mapy i monitorowanie stanu maszyny przez operatora siedzącego bezpiecznie na ziemi.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{2. Kontroler Lotu (Autopilot)}
+            \begin{itemize}
+                \item W naszym projekcie nie ma fizycznego układu elektronicznego (jak Pixhawk).
+                \item Wykorzystujemy symulator \textbf{SITL (Software-In-The-Loop)}.
+                \item System \textbf{ArduPilot} działa jako lokalny proces na komputerze. Rozwiązuje na żywo równania matematyczne i fizyczne (symulując m.in. żyroskop i GPS), zastępując prawdziwego drona.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Język maszyn -- Protokół MAVLink}
+    Aby Stacja Bazowa i Kontroler Lotu mogły ze sobą współpracować (często na odległość kilometrów za pomocą radia), muszą mówić w tym samym języku. Do tego służy lekki protokół \textbf{MAVLink}.
+    
+    \vspace{0.2cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.8, transform shape,
+        box/.style={draw, rounded corners, fill=blue!10, text width=2.8cm, align=center, minimum height=1.2cm},
+        arrow/.style={->, thick, >=stealth}]
+        
+        \node[box, fill=green!20] (gcs) at (0, 0) {\textbf{Stacja Bazowa (GCS)}};
+        \node[box, fill=orange!20] (mavlink) at (5.5, 0) {\textbf{Protokół MAVLink} \\ \footnotesize Telemetria, Komendy};
+        \node[box, fill=gray!20] (drone) at (11, 0) {\textbf{Symulator (SITL)} \\ \footnotesize ArduPilot};
+        
+        \draw[arrow, bend left=20] (gcs.north east) to node[above, font=\scriptsize, align=center]{SET\_MODE (np. GUIDED)\\Wysyłanie punktów trasy} (mavlink.north west);
+        \draw[arrow, bend left=20] (mavlink.north east) to node[above, font=\scriptsize, align=center]{Rozkazy dla maszyny} (drone.north west);
+        
+        \draw[arrow, bend left=20] (drone.south west) to node[below, font=\scriptsize, align=center]{Pozycja GPS, Kąty Eulera,\\Stan baterii} (mavlink.south east);
+        \draw[arrow, bend left=20] (mavlink.south west) to node[below, font=\scriptsize, align=center]{HEARTBEAT\\(Puls maszyny)} (gcs.south east);
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.2cm}
+    Kluczowym komunikatem jest \textbf{HEARTBEAT} (bicie serca) – sygnał wysyłany co sekundę. Jeśli GCS przestanie go odbierać, wie, że utracono łączność radiową i dron automatycznie zainicjuje powrót (RTL).
+\end{frame}
+
+\begin{frame}{Zanim dron poleci -- Pre-Arm Checks}
+    Bezpieczeństwo to podstawa. Zanim silniki zostaną "uzbrojone" (komenda ARM) i zaczną się kręcić, kontroler lotu wykonuje serię rygorystycznych testów fizycznych i matematycznych. Jeśli choć jeden zawiedzie, dron nie pozwoli na start.
+    
+    \vspace{0.3cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.9]
+        \node[draw, thick, fill=yellow!10, text width=11cm, align=left, inner sep=0.4cm, rounded corners] (checks) at (0,0) {
+            \textbf{Filtry bezpieczeństwa (Pre-Arm Checks):}\\[0.3cm]
+            \textcolor{green!60!black}{\textbf{\checkmark} GPS Lock (3D Fix)} -- Czy złapaliśmy sygnał z co najmniej 6 satelitów i precyzję trójwymiarową? Bez tego dron nie wie gdzie jest.\\[0.1cm]
+            \textcolor{green!60!black}{\textbf{\checkmark} IMU Calibration} -- Czy akcelerometry i żyroskopy zgadzają się co do tego, gdzie znajduje się środek Ziemi ("dół")?\\[0.1cm]
+            \textcolor{green!60!black}{\textbf{\checkmark} Compass Variance} -- Czy pole magnetyczne nie jest zaburzone (np. przez bliskość transformatora lub metalowego dachu)?\\[0.1cm]
+            \textcolor{red}{\textbf{\texttimes} Battery Failsafe} -- Czy napięcie baterii wystarczy na bezpieczny lot i powrót?
+        };
+    \end{tikzpicture}
+    \end{center}
+    \end{frame}

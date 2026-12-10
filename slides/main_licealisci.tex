@@ -1,0 +1,79 @@
+% Wersja wykładu dla licealistów (11.12.2026): więcej obrazków z KPTLD_05–12,
+% pytania do sali, „misje” i miejsca na GIF-y z nagrań algorytmów.
+% Oryginał: main.tex (bez zmian). Kompilacja z katalogu slides/:
+%   python gifs/gif_do_klatek.py      # po wrzuceniu nowych .gif do gifs/
+%   pdflatex main_licealisci.tex      # dwa razy
+\documentclass[10pt, aspectratio=169]{beamer}
+
+% --- PAKIETY ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{amsmath, amsfonts, amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{animate}
+\usepackage{tikz}
+\usetikzlibrary{angles, quotes, calc, 3d, arrows.meta, positioning}
+
+% --- WYGLĄD PREZENTACJI ---
+\usetheme{UWr_white}
+
+% --- MAKRA TEJ WERSJI ---
+% \gifslot[wysokość]{nazwa}{opis}
+%   jest gifs/klatki/<nazwa>/info.tex (po gif_do_klatek.py) -> animacja z klatek,
+%   brak -> wyraźna ramka „MIEJSCE NA GIF” z nazwą pliku, który trzeba wrzucić.
+\newcommand{\gifslot}[3][0.62\textheight]{%
+  \IfFileExists{gifs/klatki/#2/info.tex}{%
+    \input{gifs/klatki/#2/info.tex}%
+    \animategraphics[loop, autoplay, width=\linewidth, height=#1, keepaspectratio]%
+      {\giffps}{gifs/klatki/#2/frame_}{000}{\giflast}%
+  }{%
+    \begin{tikzpicture}
+      \node[draw=uniBlue100, dashed, very thick, rounded corners=6pt,
+            fill=uniBlue60!12, minimum width=0.97\linewidth, minimum height=#1,
+            text width=0.85\linewidth, align=center] {%
+        {\large\bfseries\color{uniBlue100} MIEJSCE NA GIF}\\[2mm]
+        \texttt{slides/gifs/\detokenize{#2}.gif}\\[2mm]
+        \footnotesize #3};
+    \end{tikzpicture}%
+  }%
+}
+
+% Zielona ramka łącząca slajd z programem liceum
+\newcommand{\zlekcji}[1]{%
+  \noindent\colorbox{uniWFA!22}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \small\textbf{Z lekcji matematyki:} #1}}}
+
+% Pytanie do sali
+\newcommand{\pytanie}[1]{%
+  \noindent\colorbox{uniBlue100}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \centering\color{white}\large\bfseries #1}}}
+
+% Etykieta misji w tytule slajdu
+\newcommand{\misja}[1]{\textcolor{uniBlue100}{Misja #1/9}\ \textbar\ }
+
+% --- DANE TYTUŁOWE ---
+\title[Matematyka i Drony]{Matematyczne podstawy modelowania trajektorii lotu dronów}
+\subtitle{Od równań na tablicy do autonomicznej misji}
+\author{Maciej Tadej}
+\institute{Wydział Matematyki i Informatyki \\ Uniwersytet Wrocławski}
+\date{Dolnośląski Kongres Młodego Odkrywcy}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\input{sections_licealisci/00_start.tex}
+\input{sections_licealisci/01_wstep.tex}
+\input{sections_licealisci/02_podstawy.tex}
+\input{sections_licealisci/03_wiatr.tex}
+\input{sections_licealisci/04_misje.tex}
+\input{sections_licealisci/05_3d.tex}
+\input{sections_licealisci/06_roje.tex}
+\input{sections_licealisci/07_arena.tex}
+\input{sections_licealisci/08_podsumowanie.tex}
+
+\end{document}

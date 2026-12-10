@@ -1,0 +1,60 @@
+% Otwarcie: zagadka (odpowiedź w Misji 3) i mapa misji zamiast spisu treści.
+
+\begin{frame}{Zagadka na rozgrzewkę}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            Dron kurierski startuje z bazy, ma rozwieźć \textbf{20 paczek} pod 20 adresów i wrócić.
+            \vspace{0.4cm}
+
+            \pytanie{Ile jest różnych tras, którymi może polecieć?}
+            \vspace{0.4cm}
+
+            \begin{enumerate}
+                \item[A)] około 400
+                \item[B)] około 2 milionów
+                \item[C)] około miliarda
+                \item[D)] więcej, niż komputer sprawdzi do końca naszego życia
+            \end{enumerate}
+            \vspace{0.2cm}
+            {\footnotesize\textit{Głosujemy rękami. Odpowiedź w Misji 3.}}
+        \end{column}
+        \begin{column}{0.45\textwidth}
+            \begin{center}
+            \begin{tikzpicture}[scale=0.55]
+                \foreach \x/\y in {1.2/3.1, 3.4/4.0, 5.1/2.6, 4.2/0.8, 2.0/1.3, 0.4/4.9, 2.7/5.6, 5.8/4.9,
+                                   6.3/1.2, 0.8/0.2, 3.1/2.6, 4.8/5.9, 1.6/6.1, 6.6/3.2, 0.2/2.0,
+                                   3.8/-0.4, 5.6/-0.2, 2.4/4.1, 4.4/3.6, 1.1/-0.9}
+                    \fill[uniBlue100] (\x,\y) circle (3pt);
+                \node[draw, fill=red!70, text=white, font=\scriptsize\bfseries, inner sep=2pt] at (3.2,-1.8) {BAZA};
+            \end{tikzpicture}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Plan lotu: 9 misji}
+    Każda misja to prawdziwy program, który steruje dronem w symulatorze, i kawałek matematyki z liceum, bez którego by nie zadziałał.
+    \vspace{0.3cm}
+
+    \begin{center}
+    \begin{tikzpicture}[
+        m/.style={draw=uniBlue100, thick, rounded corners=4pt, fill=uniBlue60!10,
+                  minimum width=4.4cm, minimum height=1.25cm, align=center, font=\small},
+        n/.style={font=\bfseries\color{uniBlue100}}]
+        \foreach \i/\t/\s [count=\k from 0] in {
+            1/Wiatr/{wektory, funkcja kwadratowa, tangens},
+            2/Skanowanie terenu/{trygonometria, $\cos\varphi$ na globusie},
+            3/Kurier: 20 paczek/{kombinatoryka, silnia},
+            4/Teren o dziwnym kształcie/{trójkąty podobne (Tales)},
+            5/Pościg/{równanie kwadratowe, delta},
+            6/Inspekcja budynku/{wielokąt foremny, sinus},
+            7/Rój jak stado ptaków/{funkcje, wektory, średnia},
+            8/Rój się rozdziela/{odległość, geometria},
+            9/Arena: wojna dronów/{wszystko naraz}} {
+            \pgfmathsetmacro{\cx}{mod(\k,3)*4.75}
+            \pgfmathsetmacro{\cy}{-floor(\k/3)*1.5}
+            \node[m] at (\cx,\cy) {{\color{uniBlue100}\bfseries \i.\ \t}\\[1pt]{\footnotesize \s}};
+        }
+    \end{tikzpicture}
+    \end{center}
+\end{frame}

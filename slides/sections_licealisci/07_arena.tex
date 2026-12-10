@@ -1,0 +1,92 @@
+\section{Arena: wojna dronów}
+
+% ---------------- MISJA 9: ARENA ----------------
+\begin{frame}{\misja{9}Arena: 3 na 3}
+    \begin{columns}[c]
+        \begin{column}{0.5\textwidth}
+            \small
+            Gra, w której drony steruje \textbf{wyłącznie program} -- nikt nie trzyma pada.
+            \begin{itemize}
+                \item \textcolor{red!70!black}{\textbf{Atakujący}} (północ) muszą dolecieć do celu nad bazą przeciwnika.
+                \item \textcolor{uniBlue100}{\textbf{Obrońcy}} to drony \textbf{kamikaze}: zbliżą się na 2 m -- giną oba.
+                \item Obrońcy wygrywają, gdy zestrzelą wszystkich albo minie 120 s.
+                \item Maks. 10 m/s, decyzja 10 razy na sekundę.
+            \end{itemize}
+            \vspace{0.2cm}
+            Studenci piszą jedną funkcję: \texttt{compute\_commands}. Dostaje pozycje wszystkich dronów, zwraca wektory prędkości. Potem turniej: każdy z każdym.
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \pytanie{\normalsize Jaką taktykę wybralibyście Wy?}
+            \vspace{0.3cm}
+
+            \small
+            \begin{itemize}
+                \item lecieć prosto do celu?
+                \item rozdzielić się i zaatakować z kilku stron?
+                \item wysłać przynętę?
+                \item a w obronie: gonić najbliższego czy przewidywać?
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{9}Obrona: przewiduj, nie goń}
+    \begin{center}
+        \gifslot[0.6\textheight]{arena_kamikaze}{arena\_kamikaze.gif}
+    \end{center}
+    \vspace{-0.3cm}
+    \vspace{0.2cm}
+
+    \small
+    Obrońcy (\textit{hunters}) najpierw rozdzielają cele: sprawdzają wszystkie przydziały „kto na kogo” (permutacje -- jak w Misji 3). Potem lecą w \textbf{punkt spotkania} (Misja 5). Efekt: trzy zderzenia kamikaze naraz, koniec po 8,4 s.
+\end{frame}
+
+\begin{frame}{\misja{9}Atak: omiń straż jak magnes}
+    \begin{center}
+        \gifslot[0.6\textheight]{arena_omijanie}{arena\_omijanie.gif}
+    \end{center}
+    \vspace{-0.3cm}
+    \vspace{0.2cm}
+
+    \small
+    Atakujący są przyciągani do celu i \textbf{odpychani od obrońców} siłą $\sim 1/r^2$ -- tak jak ładunki w prawie Coulomba (i jak drony w roju z Misji 7). Omijają straż i docierają do celu po 22,8 s.
+\end{frame}
+
+\begin{frame}{\misja{9}5 na 5: atak kleszczowy}
+    \begin{center}
+        \gifslot[0.6\textheight]{arena_kleszcze_5v5}{arena\_kleszcze\_5v5.gif}
+    \end{center}
+    \vspace{-0.3cm}
+    \vspace{0.2cm}
+
+    \small
+    Drużyna \textit{pincer} zbiera się na okręgu wokół celu i uderza ze wszystkich stron jednocześnie. Obrońców jest za mało, by zasłonić każdy kierunek.
+\end{frame}
+
+\begin{frame}{\misja{9}Arena -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{09_arena}{Walka na arenie w ArduPilot SITL (pipeline/drones\_battle, GUI: arena\_gui.py).}
+    \end{center}
+\end{frame}
+
+\begin{frame}{\misja{9}Turniej: kto wygrał?}
+    \begin{columns}[c]
+        \begin{column}{0.36\textwidth}
+            \small
+            Turniej 5 na 5, 150 meczów:
+            \begin{enumerate}
+                \item \textbf{hunters} -- 162 pkt
+                \item wolfpack, tricksters, pincer -- po 90 pkt
+                \item baseline (lecę prosto) -- 18 pkt
+            \end{enumerate}
+            \vspace{0.2cm}
+            Wygrała drużyna, która miała \textbf{najwięcej matematyki}: permutacje, przewidywanie toru, wektory sił.
+            \vspace{0.2cm}
+
+            \pytanie{\normalsize Kto napisze drużynę, która ją pokona?}
+        \end{column}
+        \begin{column}{0.64\textwidth}
+            \includegraphics[width=\linewidth]{figures/arena_wyniki_turnieju.png}
+        \end{column}
+    \end{columns}
+\end{frame}

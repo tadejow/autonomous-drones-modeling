@@ -1,0 +1,113 @@
+\section{Pościg i inspekcja}
+
+% ---------------- MISJA 5: POŚCIG ----------------
+\begin{frame}{\misja{5}Pościg: gdzie celować?}
+    \begin{columns}[c]
+        \begin{column}{0.38\textwidth}
+            \small
+            Dron (9 m/s) goni cel uciekający na wschód (6 m/s).
+
+            \vspace{0.2cm}
+            \pytanie{\normalsize Celować tam, gdzie cel JEST, czy tam, gdzie BĘDZIE?}
+            \vspace{0.2cm}
+
+            \uncover<2->{\begin{itemize}
+                \item \textcolor{gray}{\textbf{Pościg czysty}}: zawsze na cel -- zakręca, goni ogon: \textbf{9,7 s}.
+                \item \textcolor{orange!80!black}{\textbf{Pościg wyprzedzający}}: prosto w punkt spotkania: \textbf{7,0 s}.
+            \end{itemize}
+            Tak samo podaje piłkę dobry rozgrywający: na wolne pole, a nie do nogi.}
+        \end{column}
+        \begin{column}{0.62\textwidth}
+            \begin{center}
+            \includegraphics[height=0.8\textheight]{figures/09_rys1_poscig.png}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{5}Kiedy i gdzie się spotkamy?}
+    \begin{columns}[c]
+        \begin{column}{0.42\textwidth}
+            \small
+            Po czasie $t$ cel będzie w punkcie $D + V_{cel}\,t$, a dron przeleci drogę $v_{dron}\,t$. Spotkanie, gdy te długości są równe:
+            \[ |D + V_{cel}\,t| = v_{dron}\,t \]
+            Po podniesieniu do kwadratu:
+            \[ (|V_{cel}|^2 - v_{dron}^2)\,t^2 + 2\,(D\cdot V_{cel})\,t + |D|^2 = 0 \]
+            Liczymy $\Delta$. Gdy $\Delta < 0$, dron nie dogoni celu.
+            \vspace{0.2cm}
+
+            \zlekcji{równanie kwadratowe, delta, wektory.}
+        \end{column}
+        \begin{column}{0.58\textwidth}
+            \includegraphics[width=\linewidth]{figures/09_rys2_trojkat.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{5}Przechwycenie w liczbach}
+    \begin{center}
+        \includegraphics[width=\linewidth]{figures/09_rys3_scenariusz.png}
+    \end{center}
+    \small Dron liczy punkt spotkania jeszcze na starcie i leci po prostej. Odległość maleje równo, aż do przechwycenia po ok. 13,5 s.
+\end{frame}
+
+\begin{frame}{\misja{5}Pościg -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{05_poscig}{Dron przechwytuje poruszający się cel (07\_b\_pursuit.py).}
+    \end{center}
+\end{frame}
+
+% ---------------- MISJA 6: INSPEKCJA ----------------
+\begin{frame}{\misja{6}Inspekcja budynku}
+    \begin{columns}[c]
+        \begin{column}{0.38\textwidth}
+            \small
+            Pożar, pęknięcie ściany, kontrola dachu: dron okrąża budynek na dwóch wysokościach i filmuje go z każdej strony.
+            \begin{itemize}
+                \item orbita 1: 8 m (ściany),
+                \item orbita 2: 16 m (nad dachem),
+                \item na koniec powrót do bazy (RTL).
+            \end{itemize}
+            \vspace{0.2cm}
+            Zamiast orbit można lecieć \textbf{helisą}: $x=r\cos t,\ y=r\sin t,\ z=c\,t$ -- wysokość rośnie razem z kątem.
+        \end{column}
+        \begin{column}{0.62\textwidth}
+            \begin{center}
+            \includegraphics[height=0.8\textheight]{figures/10_rys1_orbity_3d.png}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{6}Okrąg z 12 punktów}
+    \begin{columns}[c]
+        \begin{column}{0.36\textwidth}
+            \small
+            Dron nie umie lecieć „po okręgu” -- dostaje \textbf{12 punktów co $30^\circ$}, czyli dwunastokąt foremny o promieniu $R = 22$ m.
+
+            \vspace{0.2cm}
+            Jak daleko od prawdziwego okręgu leci?
+            \[ \text{bok} = 2R\sin 15^\circ \approx 11{,}4\ \text{m} \]
+            Środek boku jest tylko 0,75 m bliżej budynku niż okrąg.
+            \vspace{0.2cm}
+
+            \zlekcji{wielokąt foremny, sinus, okrąg opisany.}
+        \end{column}
+        \begin{column}{0.64\textwidth}
+            \includegraphics[width=\linewidth]{figures/10_rys2_wielokat.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{6}Kamera zawsze na budynek}
+    \begin{center}
+        \includegraphics[width=0.9\linewidth]{figures/10_rys4_kurs.png}
+    \end{center}
+    \small Domyślnie dron patrzy tam, dokąd leci (lewo). Jedna komenda \texttt{DO\_SET\_ROI} i nos z kamerą cały czas celuje w budynek (prawo).
+\end{frame}
+
+\begin{frame}{\misja{6}Inspekcja -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{06_inspekcja}{Dwie orbity wokół budynku z kamerą skierowaną na budynek (07\_c\_cylinder\_scan.py).}
+    \end{center}
+\end{frame}

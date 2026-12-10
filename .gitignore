@@ -53,3 +53,7 @@ screenshoty/
 nagrania/
 # Stara robocza kopia instrukcji; aktualne wersje są w kurs/KPTLD_26_27/
 docs/
+
+# --- klatki GIF-ów generowane przez slides/gifs/gif_do_klatek.py ---
+slides/gifs/klatki/
+slides/main_licealisci.pdf

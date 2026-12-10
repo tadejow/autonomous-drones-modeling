@@ -1,0 +1,228 @@
+\section{Podstawy ruchu}
+
+\begin{frame}{Globalne współrzędne -- Kula (Układ Sferyczny)}
+    Zanim dron poleci, musi wiedzieć gdzie jest na Ziemi. Najprostszym modelem jest \textbf{kula}. Pozycję określamy za pomocą długości i szerokości geograficznej oraz promienia.
+    
+    \vspace{0.2cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=1.5]
+        % Sfera
+        \draw[thick] (0,0) circle (1.5cm);
+        \draw[dashed, gray] (0,0) ellipse (1.5cm and 0.4cm); % Równik tył
+        \draw[gray] (-1.5,0) arc (180:360:1.5cm and 0.4cm);  % Równik przód
+        
+        % Oś Z
+        \draw[->, thick] (0,-1.5) -- (0,2) node[anchor=south]{$Z$ (Biegun Północny)};
+        
+        % Punkt
+        \filldraw[blue] (0.8, 0.8) circle (1.5pt) node[anchor=south west]{Dron $(r, \theta, \phi)$};
+        \draw[->, thick, blue] (0,0) -- (0.8, 0.8) node[midway, above left]{$r$};
+        
+        % Rzuty
+        \draw[dashed] (0.8, 0.8) -- (0.8, 0.15);
+        \draw[dashed] (0,0) -- (0.8, 0.15);
+        
+        % Kąty
+        \draw[red, thick] (0,0.5) arc (90:45:0.5cm) node[midway, right]{$\theta$};
+    \end{tikzpicture}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Czy Ziemia to idealna kula? -- Układ Elipsoidalny}
+    Ziemia jest spłaszczona na biegunach. W systemach GPS (np. standardzie WGS84) dron korzysta z \textbf{elipsoidy obrotowej}. 
+    
+    \vspace{0.2cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=1.5]
+        % Elipsoida
+        \draw[thick] (0,0) ellipse (1.8cm and 1.2cm);
+        \draw[dashed, gray] (0,0) ellipse (1.8cm and 0.3cm); 
+        \draw[gray] (-1.8,0) arc (180:360:1.8cm and 0.3cm); 
+        
+        % Osie
+        \draw[->, thick] (0,-1.3) -- (0,1.8) node[anchor=south]{Oś obrotu};
+        \draw[->, thick] (0,0) -- (2.2,0) node[anchor=west]{Równik ($a$)};
+        
+        % Punkt i normalna
+        \filldraw[blue] (1.1, 0.8) circle (1.5pt) node[anchor=south west]{Dron};
+        \draw[->, red, thick] (1.1, 0.8) -- (1.5, 1.2) node[anchor=south]{Normalna do powierzchni};
+        \draw[dashed] (1.1, 0.8) -- (0.5, 0);
+        
+        \node[font=\footnotesize] at (0, -1.6) {WGS84: $a \approx 6378$ km (równik), $b \approx 6356$ km (biegun)};
+    \end{tikzpicture}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Gdy jesteśmy blisko celu -- Układ lokalny NED}
+    Globalne współrzędne (GPS) mają dziwne stopnie i radiany. Dla wygody obliczeń, wokół drona tworzy się płaski układ lokalny \textbf{NED} (North-East-Down).
+    
+    \vspace{0.2cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=1.5, x={(0.866cm, -0.5cm)}, y={(0.866cm, 0.5cm)}, z={(0cm, -1cm)}]
+        % Osie NED (Z skierowane w dół!)
+        \draw[->, thick, red] (0,0,0) -- (2,0,0) node[anchor=west]{$N$ (Północ / $X$)};
+        \draw[->, thick, green!60!black] (0,0,0) -- (0,2,0) node[anchor=south]{$E$ (Wschód / $Y$)};
+        \draw[->, thick, blue] (0,0,0) -- (0,0,2) node[anchor=north]{$D$ (W dół / $Z$)};
+        
+        % Dron
+        \filldraw[black] (0,0,0) circle (2pt) node[anchor=south, xshift=-0.5cm]{Start (0,0,0)};
+        \filldraw[orange] (1.5, 1.5, -1) circle (2pt) node[anchor=south west]{Cel $(x, y, -h)$};
+        
+        \draw[dashed, gray] (0,0,0) -- (1.5, 1.5, 0) -- (1.5, 1.5, -1);
+    \end{tikzpicture}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Start drona -- z teorii do praktyki}
+    Korzystając z lokalnego układu NED, polecamy maszynie polecieć 10 metrów na Północ i 5 metrów w Górę ($D = -5$).
+    
+    \vspace{0.4cm}
+    \begin{columns}
+        \begin{column}{0.4\textwidth}
+            \textbf{Instrukcja przemieszczenia:}
+            \begin{align*}
+                \Delta X (N) &= 10 \\
+                \Delta Y (E) &= 0 \\
+                \Delta Z (D) &= -5
+            \end{align*}
+            W ten sposób, prosta wektoryzacja z matematyki bezpośrednio steruje fizycznym obiektem w przestrzeni trójwymiarowej.
+        \end{column}
+        \begin{column}{0.6\textwidth}
+            \begin{center}
+            \begin{tikzpicture}[scale=1.5, x={(0.866cm, -0.5cm)}, y={(0.866cm, 0.5cm)}, z={(0cm, -1cm)}]
+                % Osie NED
+                \draw[->, thick, red] (0,0,0) -- (2.5,0,0) node[anchor=west]{$N$};
+                \draw[->, thick, green!60!black] (0,0,0) -- (0,1.5,0) node[anchor=south]{$E$};
+                \draw[->, thick, blue] (0,0,0) -- (0,0,1.5) node[anchor=north]{$D$};
+                
+                % Wektor ruchu
+                \filldraw[black] (0,0,0) circle (1.5pt) node[anchor=north east]{Start $(0,0,0)$};
+                \draw[->, thick, orange, line width=1.5pt] (0,0,0) -- (2, 0, -1) node[midway, sloped, above, font=\footnotesize] {Wektor ruchu};
+                \filldraw[orange] (2, 0, -1) circle (1.5pt) node[anchor=south west]{Cel $(10, 0, -5)$};
+                
+                % Składowe
+                \draw[dashed, gray] (0,0,0) -- (2,0,0) node[midway, below left] {$N=10$};
+                \draw[dashed, gray] (2,0,0) -- (2,0,-1) node[midway, right] {$D=-5$ (Góra)};
+            \end{tikzpicture}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Pierwszy lot -- na żywo z symulatora}
+    \begin{columns}[c]
+        \begin{column}{0.32\textwidth}
+            \small
+            Program mówi tylko: \textit{„wystartuj na 10 m, potem leć 10 m na północ”}.
+
+            \vspace{0.3cm}
+            Resztę -- obroty silników, utrzymanie poziomu, hamowanie -- liczy autopilot ArduPilot.
+
+            \vspace{0.3cm}
+            {\footnotesize\texttt{labs/01\_podstawy\_ruchu/}\\\texttt{01\_start.py}, \texttt{02\_trajectory.py}}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \gifslot[0.7\textheight]{00_start}{Start i lot od punktu do punktu (01\_start.py / 02\_trajectory.py). Opcjonalnie.}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Trajektorie - krzywe parametryczne}
+    Do płynnego lotu, np. nagrywania kamerą obiektu w centrum, drony poruszają się po okręgach lub innych kształtach. Do ich opisania używamy równań krzywych.
+    
+    \vspace{0.3cm}
+    \textbf{Przykład - Lot po krzywej w kształcie serca:}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \small
+            Używamy równań parametrycznych (zmienna $t$ od $0$ do $2\pi$):
+            \begin{align*}
+                x(t) &= 16 \sin^3(t) \\
+                y(t) &= 13 \cos(t) - 5 \cos(2t) \\
+                     &\quad - 2 \cos(3t) - \cos(4t)
+            \end{align*}
+            Komputer pokładowy dzieli tę krzywą na mniejsze odcinki i wysyła je jako kolejne współrzędne (waypointy) w formacie geograficznym (LAT/LON).
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{center}
+            \begin{tikzpicture}[scale=0.15]
+                \draw[gray!30, thin, step=5] (-20,-20) grid (20,15);
+                \draw[->] (-20,0) -- (20,0) node[right]{$x$};
+                \draw[->] (0,-20) -- (0,15) node[above]{$y$};
+                
+                \draw[thick, red, domain=0:2*pi, samples=100, variable=\t] 
+                    plot ({16*sin(\t r)^3}, {13*cos(\t r) - 5*cos(2*\t r) - 2*cos(3*\t r) - cos(4*\t r)});
+                
+                \node[blue, font=\tiny] at (16, 5) {$\bullet$ Dron};
+            \end{tikzpicture}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Dyskretyzacja trajektorii}
+    Aby dron mógł wykonać lot, ciągła funkcja matematyczna musi zostać zamieniona na \textbf{punkty orientacyjne (waypointy)}.
+    Dzielimy czas $t$ na równe interwały $\Delta t$.
+    
+    \vspace{0.3cm}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \small
+            Pomiędzy punktami dron porusza się po liniach prostych (najkrótszą drogą). 
+            Im gęściej próbkujemy (mniejsze $\Delta t$), tym ruch jest płynniejszy, ale wymaga przesłania do kontrolera lotu większej liczby danych.
+            
+            \vspace{0.3cm}
+            Tutaj krzywą podzielono na 20 równych odcinków czasowych:
+            \begin{align*}
+                t_i &= i \cdot \Delta t \\
+                \Delta t &= \frac{2\pi}{20}
+            \end{align*}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{center}
+            \begin{tikzpicture}[scale=0.15]
+                \draw[gray!30, thin, step=5] (-20,-20) grid (20,15);
+                \draw[->] (-20,0) -- (20,0) node[right]{$x$};
+                \draw[->] (0,-20) -- (0,15) node[above]{$y$};
+                
+                % Cienka, przezroczysta idealna krzywa w tle
+                \draw[gray!50, thin, domain=0:2*pi, samples=100, variable=\t] 
+                    plot ({16*sin(\t r)^3}, {13*cos(\t r) - 5*cos(2*\t r) - 2*cos(3*\t r) - cos(4*\t r)});
+                    
+                % Segmenty linii - zdyskretyzowana trajektoria
+                \draw[thick, blue, domain=0:2*pi, samples=21, variable=\t] 
+                    plot ({16*sin(\t r)^3}, {13*cos(\t r) - 5*cos(2*\t r) - 2*cos(3*\t r) - cos(4*\t r)});
+                
+                % Kropki (Waypointy) - wyliczane na podstawie tego samego wzoru
+                \foreach \i in {0, 1, ..., 20} {
+                    \pgfmathsetmacro{\t}{\i * pi / 10}
+                    \pgfmathsetmacro{\x}{16*sin(\t r)^3}
+                    \pgfmathsetmacro{\y}{13*cos(\t r) - 5*cos(2*\t r) - 2*cos(3*\t r) - cos(4*\t r)}
+                    \filldraw[red] (\x, \y) circle (0.6);
+                }
+            \end{tikzpicture}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Dron rysuje serce}
+    \begin{columns}[c]
+        \begin{column}{0.32\textwidth}
+            \small
+            Te same wzory, wysłane do drona jako 20 waypointów.
+
+            \vspace{0.3cm}
+            \pytanie{\normalsize Jaki kształt chcielibyście zobaczyć?}
+
+            \vspace{0.2cm}
+            {\footnotesize Okrąg: $x=r\cos t,\ y=r\sin t$. Ósemka: $x=\sin t,\ y=\sin t\cos t$.}
+
+            \vspace{0.2cm}
+            {\footnotesize\texttt{labs/02\_fizyka\_i\_matematyka/}\\\texttt{03\_parametric\_shapes.py}}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \gifslot[0.7\textheight]{00_serce}{Lot po krzywej parametrycznej (03\_parametric\_shapes.py). Opcjonalnie.}
+        \end{column}
+    \end{columns}
+\end{frame}
