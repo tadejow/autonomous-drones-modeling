@@ -24,6 +24,25 @@ MAX_KLATEK = 150
 KATALOG = Path(__file__).resolve().parent
 
 
+def jasnosc(obraz) -> float:
+    """Ułamek prawie białych pikseli w obrazie w skali szarości."""
+    return sum(obraz.histogram()[236:]) / (obraz.width * obraz.height)
+
+
+def pomin_rozruch(klatki, max_pominiete: int = 15) -> int:
+    """Ile pierwszych klatek pominąć, zanim okna się ułożą (nagrania ekranu z nagraj_gify.sh).
+
+    Ułożony kadr: po prawej białe okno wykresu, po lewej ciemna mapa MAVProxy. Wcześniejsze klatki
+    (terminal, puste okna) to rozruch. Jeśli w pierwszych klatkach nie ma ułożonego kadru, nic nie pomija.
+    """
+    for i, kl in enumerate(klatki[:max_pominiete]):
+        szare = kl.convert("L")
+        if jasnosc(szare.crop((kl.width // 2, 0, kl.width, kl.height))) > 0.7 and \
+                jasnosc(szare.crop((0, 0, kl.width // 2, kl.height))) < 0.4:
+            return i
+    return 0
+
+
 def konwertuj(gif: Path) -> None:
     cel = KATALOG / "klatki" / gif.stem
     if cel.exists():
@@ -36,6 +55,10 @@ def konwertuj(gif: Path) -> None:
         klatki.append(kl.convert("RGB"))
         klatki[-1].info = {}
         czasy.append(kl.info.get("duration", im.info.get("duration", 50)) or 50)
+
+    if gif.stem[:2].isdigit():
+        pominiete = pomin_rozruch(klatki)
+        klatki, czasy = klatki[pominiete:], czasy[pominiete:]
 
     krok = max(1, -(-len(klatki) // MAX_KLATEK))  # zaokraglenie w gore
     klatki = klatki[::krok]

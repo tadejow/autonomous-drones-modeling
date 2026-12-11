@@ -28,6 +28,8 @@
     \input{gifs/klatki/#2/info.tex}%
     \animategraphics[loop, autoplay, width=\linewidth, height=#1, keepaspectratio]%
       {\giffps}{gifs/klatki/#2/frame_}{000}{\giflast}%
+  }{\IfFileExists{figures/zastepcze/#2.png}{%
+    \includegraphics[width=\linewidth, height=#1, keepaspectratio]{figures/zastepcze/#2.png}%
   }{%
     \begin{tikzpicture}
       \node[draw=uniBlue100, dashed, very thick, rounded corners=6pt,
@@ -37,8 +39,12 @@
         \texttt{slides/gifs/\detokenize{#2}.gif}\\[2mm]
         \footnotesize #3};
     \end{tikzpicture}%
-  }%
+  }}%
 }
+
+% Slajd z samym nagraniem: pojawia się tylko, gdy są klatki gifs/klatki/<nazwa>/
+% (bez nagrania slajd znika, zamiast pokazywać pustą ramkę).
+\newcommand{\jeslijestgif}[2]{\IfFileExists{gifs/klatki/#1/info.tex}{#2}{}}
 
 % Zielona ramka łącząca slajd z programem liceum
 \newcommand{\zlekcji}[1]{%
