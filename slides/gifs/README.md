@@ -1,5 +1,7 @@
 # GIF-y do wersji dla licealistów (`main_licealisci.tex`)
 
+**Nagrywanie:** `python -m pipeline.presentation_gifs record --missing` (z katalogu głównego) uruchamia po kolei laby z SITL, nagrywa mapę SITL i wykres obok siebie, zapisuje GIF-y tutaj i od razu robi klatki. Szczegóły: [`pipeline/presentation_gifs/README.md`](../../pipeline/presentation_gifs/README.md).
+
 Każdy slajd „… – nagranie z symulatora” ma ramkę **MIEJSCE NA GIF** z nazwą pliku. Wystarczy wrzucić GIF o tej nazwie do tego katalogu, zamienić go na klatki i skompilować:
 
 ```bash
