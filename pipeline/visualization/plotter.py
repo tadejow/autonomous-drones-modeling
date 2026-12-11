@@ -25,6 +25,23 @@ class DronePlotter:
         self.target_y = deque(maxlen=trail_length)
         self.target_z = deque(maxlen=trail_length)
 
+        # Opcjonalne punkty trasy (np. kolejność dostaw z TSP)
+        self.waypoints = []      # lista (x, y, z)
+        self.base = None         # (x, y, z) punkt startu/powrotu albo None
+        self.visited = 0         # ile punktów trasy już zaliczono
+
+    def set_waypoints(self, points, base=None):
+        """Punkty trasy w kolejności lotu, rysowane jako ponumerowane znaczniki z linią planowanej trasy.
+
+        points: lista (x, y, z) w tym samym układzie co drone_pos; base: opcjonalny (x, y, z) startu i powrotu.
+        """
+        self.waypoints = [tuple(p) for p in points]
+        self.base = tuple(base) if base is not None else None
+
+    def set_visited(self, count):
+        """Ile pierwszych punktów trasy dron już odwiedził (zielone); następny jest wyróżniony."""
+        self.visited = max(0, min(int(count), len(self.waypoints)))
+
     def set_view(self, elev, azim):
         """Ustawia kąt kamery by np. ukazać bujanie wiatrem."""
         self.ax.view_init(elev=elev, azim=azim)
@@ -53,12 +70,21 @@ class DronePlotter:
         all_x = list(self.history_x) + (list(self.target_x) if target_pos else [])
         all_y = list(self.history_y) + (list(self.target_y) if target_pos else [])
         all_z = list(self.history_z) + (list(self.target_z) if target_pos else [])
+        route_points = self.waypoints + ([self.base] if self.base else [])
+        all_x += [p[0] for p in route_points]
+        all_y += [p[1] for p in route_points]
+        all_z += [p[2] for p in route_points]
         
         if len(all_x) > 0:
             margin = 2 # Mniejszy margines, żeby mocniej przybliżyć (zoom) na trajektorię
+            if self.waypoints:
+                margin = 10  # przy punktach trasy trochę luzu, żeby znaczniki nie leżały na krawędzi
             self.ax.set_xlim([min(all_x)-margin, max(all_x)+margin])
             self.ax.set_ylim([min(all_y)-margin, max(all_y)+margin])
             self.ax.set_zlim([0, max(all_z)+margin if max(all_z) > 10 else 20])
+
+        if self.waypoints:
+            self._draw_waypoints()
 
         # Rysowanie wydłużonego śladu drona
         self.ax.plot(list(self.history_x), list(self.history_y), list(self.history_z), color='blue', label='Dron Ślad', linewidth=2)
@@ -89,6 +115,25 @@ class DronePlotter:
         self.ax.legend()
         self.plt.draw()
         self.plt.pause(0.01)
+
+    def _draw_waypoints(self):
+        """Planowana trasa (przerywana), punkty odwiedzone (zielone), następny (czerwony), pozostałe (pomarańczowe)."""
+        route = ([self.base] if self.base else []) + self.waypoints + ([self.base] if self.base else [])
+        self.ax.plot([p[0] for p in route], [p[1] for p in route], [p[2] for p in route],
+                     color='gray', linestyle='--', linewidth=1, label='Planowana trasa')
+        for i, (x, y, z) in enumerate(self.waypoints):
+            if i < self.visited:
+                color, size = 'green', 50
+            elif i == self.visited:
+                color, size = 'red', 110
+            else:
+                color, size = 'orange', 50
+            self.ax.scatter(x, y, z, color=color, s=size, edgecolors='black', depthshade=False)
+            self.ax.text(x, y, z, f'  {i + 1}', fontsize=11, fontweight='bold', color='black')
+        if self.base:
+            bx, by, bz = self.base
+            self.ax.scatter(bx, by, bz, color='black', marker='s', s=70, depthshade=False)
+            self.ax.text(bx, by, bz, '  Baza', fontsize=10, color='black')
 
     def close(self):
         self.plt.ioff()
