@@ -44,7 +44,9 @@
                 \draw[thick, red, domain=0:2*pi, samples=100, variable=\t] 
                     plot ({16*sin(\t r)^3}, {13*cos(\t r) - 5*cos(2*\t r) - 2*cos(3*\t r) - cos(4*\t r)});
                 
-                \node[blue, font=\tiny] at (16, 5) {$\bullet$ Dron};
+                % punkt krzywej dla t = pi/2: x = 16, y = 0 + 5 - 0 - 1 = 4
+                \fill[blue] (16, 4) circle (0.7);
+                \node[blue, font=\tiny, right] at (16.6, 4) {Dron};
             \end{tikzpicture}
             \end{center}
         \end{column}
