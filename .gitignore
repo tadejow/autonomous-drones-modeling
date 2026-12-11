@@ -57,3 +57,4 @@ docs/
 # --- klatki GIF-ów generowane przez slides/gifs/gif_do_klatek.py ---
 slides/gifs/klatki/
 slides/main_licealisci.pdf
+pipeline/presentation_gifs/logs/

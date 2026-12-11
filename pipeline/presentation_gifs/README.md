@@ -2,6 +2,23 @@
 
 Jeden skrypt zarządzający nagrywa animacje do slajdów „… – nagranie z symulatora” w `slides/main_licealisci.tex`. Laby z `labs/` uruchamiają się **bez żadnych zmian**: nagrywarka podmienia tylko `plt.pause`, przez które wszystkie laby (i `DronePlotter`) rysują na żywo, i przy każdym odświeżeniu zapisuje klatkę. Domyślnie nagrywa ekran: **mapa SITL (MAVProxy) na lewej połowie, okno wykresu na prawej** (układ jak w `drones_battle/start_arena.sh`).
 
+## Najprościej: jeden skrypt na VM z SITL
+
+```bash
+./pipeline/presentation_gifs/nagraj_gify.sh             # menu: wszystkie / brakujące / wybrane numery
+./pipeline/presentation_gifs/nagraj_gify.sh --all       # misje 1-9 bez pytania (arena bez SITL)
+./pipeline/presentation_gifs/nagraj_gify.sh --missing --arena-sitl
+./pipeline/presentation_gifs/nagraj_gify.sh 01_wiatr 05_poscig
+```
+
+Dla każdego eksperymentu skrypt zatrzymuje poprzedni SITL, startuje świeży (jeden dron z `-w`, czyli czystym EEPROM, albo `start_swarm.sh` / `start_swarm_2.sh` dla roju), czeka na mapę MAVProxy, chowa terminale symulatorów (`xdotool`), nagrywa lab (mapa po lewej, wykres po prawej) i sprząta. Na końcu robi klatki i kompiluje `slides/main_licealisci.tex` (jeśli jest `pdflatex`). Ctrl+C przerywa i zabija symulatory. Gdy GIF nie powstanie, pyta: powtórzyć, pominąć czy skończyć. Logi SITL bez terminala: `pipeline/presentation_gifs/logs/`.
+
+Opcje: `--with-optional` (także `00_start`, `00_serce`), `--arena-sitl` (Misja 9 na `start_arena.sh` + `arena_orchestrator --backend sitl`, hunters → tricksters; okno meczu trzeba zamknąć po walce), `--max-seconds N`, `--yes`, `--no-pdf`. Zmienne: `ARDUPILOT_DIR`, `ARDUPILOT_VENV` (domyślnie `~/venv-ardupilot`), `LAB_VENV` (domyślnie `<repo>/venv`), `SITL_TERMINAL`, `SITL_READY_S`.
+
+Potrzebne: `sudo apt install wmctrl xdotool`.
+
+## Ręcznie (menedżer w Pythonie)
+
 Wszystko uruchamiamy z **katalogu głównego repozytorium**:
 
 ```bash
@@ -52,6 +69,7 @@ Ctrl+C w trakcie lotu kończy nagrywanie i zapisuje to, co już jest (dron dalej
 
 | Plik | Opis |
 |---|---|
+| `nagraj_gify.sh` | jeden start na VM: menu, restart SITL przed każdym eksperymentem, układ okien, nagrywanie, klatki, PDF |
 | `__main__.py` | menedżer: `list`, `record`, `arena`, `frames` |
 | `catalog.py` | `Slot` (nazwa, tytuł slajdu, lab, potrzebny SITL), `SLOTS`, `find(nazwa)` (przyjmuje też `1` → `01_wiatr`) |
 | `recorder.py` | `Recorder`: podmiana `plt.pause`/`plt.show`/`plt.close`, łapanie klatek (ekran albo bufor wykresu), układ okien, zapis GIF-a z przerzedzeniem do `--max-seconds`; `run_script()` uruchamia lab przez `runpy`; można wołać bezpośrednio `python -m pipeline.presentation_gifs.recorder <lab.py> <out.gif>` |
