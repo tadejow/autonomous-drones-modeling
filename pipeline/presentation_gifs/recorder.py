@@ -71,6 +71,10 @@ class Recorder:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._rtl_at: Optional[float] = None
+        self._vehicles: list = []
+        self._airborne: set[int] = set()
+        self._low_since: dict[int, float] = {}
+        self._landed_at: Optional[float] = None
 
     # ------------------------------------------------------------------ hooks
     def install(self) -> None:
@@ -187,12 +191,55 @@ class Recorder:
 
         dronekit.Vehicle.mode = property(prop.fget, setter, prop.fdel, prop.__doc__)
 
+        # Missions end with NAV_RETURN_TO_LAUNCH inside AUTO, so some labs never see "RTL"
+        # and wait forever. Remember every connected vehicle to notice landing + disarm.
+        original_connect = dronekit.connect
+
+        @functools.wraps(original_connect)
+        def connect(*args, **kwargs):
+            vehicle = original_connect(*args, **kwargs)
+            recorder._vehicles.append(vehicle)
+            return vehicle
+
+        dronekit.connect = connect
+
+    def _landed(self) -> bool:
+        """True once every vehicle that flew during the recording is down again (disarmed or ~0 m for 8 s)."""
+        if not self._vehicles or not self.times:
+            return False
+        now = time.monotonic()
+        flew, down = 0, 0
+        for index, vehicle in enumerate(self._vehicles):
+            try:
+                armed = bool(vehicle.armed)
+                alt = vehicle.location.global_relative_frame.alt or 0.0
+            except Exception:  # noqa: BLE001 - closed vehicle
+                continue
+            if alt > 3.0:
+                self._airborne.add(index)
+            if index not in self._airborne:
+                continue
+            flew += 1
+            if alt < 0.5:
+                self._low_since.setdefault(index, now)
+            else:
+                self._low_since.pop(index, None)
+            if not armed or now - self._low_since.get(index, now) > 8.0:
+                down += 1
+        return flew > 0 and down == flew
+
     def _watchdog(self) -> None:
         interrupted_at: Optional[float] = None
         while not self._stop.wait(0.5):
             now = time.monotonic()
             if self._rtl_at is not None and now - self._rtl_at >= self.tail_after_rtl_s:
                 self._finish_and_exit()
+            if self._landed():
+                if self._landed_at is None:
+                    self._landed_at = now
+                    print("[recorder] dron wylądował - kończę nagranie")
+                elif now - self._landed_at >= 2.0:
+                    self._finish_and_exit()
             started = self.times[0] if self.times else None
             if started is not None and self.max_flight_s > 0 and now - started > self.max_flight_s:
                 if interrupted_at is None:
