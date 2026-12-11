@@ -55,7 +55,8 @@ def record_slot(slot: Slot, args: argparse.Namespace) -> bool:
     if slot.name == "09_arena":
         return arena.make_gif(slot.gif, recording=args.recording, kinematic=args.kinematic)
     command = [sys.executable, "-m", "pipeline.presentation_gifs.recorder", str(slot.script_path), str(slot.gif),
-               "--mode", args.mode, "--max-seconds", str(args.max_seconds)]
+               "--mode", args.mode, "--max-seconds", str(args.max_seconds),
+               "--max-flight", str(args.max_flight), "--tail-after-rtl", str(args.tail_after_rtl)]
     if args.headless:
         command.append("--headless")
     result = subprocess.run(command, cwd=REPO_ROOT, check=False)
@@ -121,6 +122,10 @@ def main(argv: Optional[list[str]] = None) -> None:
                      help="screen = mapa SITL + wykres obok siebie (domyślnie), plot = tylko wykres")
     rec.add_argument("--max-seconds", type=float, default=20.0, help="długość GIF-a; dłuższe loty są przyspieszane")
     rec.add_argument("--headless", action="store_true", help="bez okien (tylko wykres)")
+    rec.add_argument("--tail-after-rtl", type=float, default=10.0,
+                     help="kończ nagranie N s po RTL/LAND, bez lądowania (0 = czekaj na koniec labu)")
+    rec.add_argument("--max-flight", type=float, default=300.0,
+                     help="po N s wyślij Ctrl+C do labu (05_a lata, dopóki się go nie przerwie)")
     rec.add_argument("--yes", "-y", action="store_true", help="nie pytaj przed każdym slotem")
     rec.add_argument("--no-frames", action="store_true", help="nie zamieniaj GIF-ów na klatki dla LaTeX-a")
     rec.add_argument("--recording", default="latest", help="arena: plik .jsonl albo latest")

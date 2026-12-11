@@ -15,6 +15,8 @@ Dla każdego eksperymentu skrypt zatrzymuje poprzedni SITL, startuje świeży (j
 
 Opcje: `--with-optional` (także `00_start`, `00_serce`), `--arena-sitl` (Misja 9 na `start_arena.sh` + `arena_orchestrator --backend sitl`, hunters → tricksters; okno meczu trzeba zamknąć po walce), `--max-seconds N`, `--yes`, `--no-pdf`. Zmienne: `ARDUPILOT_DIR`, `ARDUPILOT_VENV` (domyślnie `~/venv-ardupilot`), `LAB_VENV` (domyślnie `<repo>/venv`), `SITL_TERMINAL`, `SITL_READY_S`.
 
+Tempo: nagranie kończy się 10 s po przełączeniu labu w RTL/LAND (lądowanie jest długie i nudne, dron w SITL ląduje sam, a skrypt i tak go zaraz zabija). Misje z waypointami lecą na SITL przyspieszonym x2 (`SITL_SPEEDUP`), pościg i roje w czasie rzeczywistym (ich pętle liczą czas zegarem). Lab `05_a`, który lata do Ctrl+C, dostaje Ctrl+C po 90 s (`SWARM_FLIGHT_S`). Zrzuty ekranu robi osobny wątek, więc nie spowalniają pętli labu.
+
 Potrzebne: `sudo apt install wmctrl xdotool`.
 
 ## Ręcznie (menedżer w Pythonie)
@@ -58,6 +60,8 @@ Kolejność w `record --all/--missing` jest taka, że najpierw idą wszystkie la
 | `--mode plot` | tylko okno wykresu (np. gdy zrzut ekranu nie działa; nagrywarka sama przełącza się na ten tryb po błędzie zrzutu) |
 | `--max-seconds 20` | długość GIF-a; dłuższe loty (TSP, skanowanie) są równomiernie przyspieszane |
 | `--headless` | bez okien (backend Agg), tylko wykres |
+| `--tail-after-rtl 10` | koniec nagrania N s po RTL/LAND, proces labu kończy się (0 = czekaj na koniec labu) |
+| `--max-flight 300` | po N s nagrania wyślij labowi Ctrl+C (lab zwykle robi wtedy RTL) |
 | `--optional` | z `--all`/`--missing`: także `00_start` i `00_serce` |
 | `--yes` | nie pytaj przed slotami |
 | `--no-frames` | nie zamieniaj GIF-ów na klatki |

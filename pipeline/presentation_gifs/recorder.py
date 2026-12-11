@@ -22,8 +22,13 @@ can be used directly::
 from __future__ import annotations
 
 import argparse
+import _thread
 import atexit
+import collections
+import collections.abc
 import functools
+import os
+import threading
 import runpy
 import sys
 import time
@@ -42,13 +47,14 @@ LAYOUT_RETRIES_S = (0.5, 2.0, 5.0)  # window managers may still move a window ju
 class Recorder:
     def __init__(self, output: Path, mode: str = "screen", max_seconds: float = 20.0, gif_fps: int = 10,
                  capture_fps: Optional[float] = None, width: Optional[int] = None, headless: bool = False,
-                 hold_last_s: float = 2.0) -> None:
+                 hold_last_s: float = 2.0, tail_after_rtl_s: float = 10.0,
+                 max_flight_s: float = 300.0) -> None:
         self.output = Path(output)
         self.mode = "plot" if headless else mode
         self.max_seconds = max_seconds
         self.gif_fps = gif_fps
         self.capture_period = 1.0 / (capture_fps or (5.0 if self.mode == "screen" else 10.0))
-        self.width = width or (1280 if self.mode == "screen" else 960)
+        self.width = width or 960
         self.headless = headless
         self.hold_last_s = hold_last_s
         self.frames: list[Image.Image] = []
@@ -60,6 +66,11 @@ class Recorder:
         self._layout_due: list[float] = []
         self._mapped_at: Optional[float] = None
         self._plt = None
+        self.tail_after_rtl_s = tail_after_rtl_s
+        self.max_flight_s = max_flight_s
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._rtl_at: Optional[float] = None
 
     # ------------------------------------------------------------------ hooks
     def install(self) -> None:
@@ -77,6 +88,8 @@ class Recorder:
             setattr(plt, name, functools.wraps(self._originals[name])(
                 lambda *args, _method=method, **kwargs: _method(*args, **kwargs)))
         atexit.register(self.save)
+        self._hook_dronekit()
+        threading.Thread(target=self._watchdog, name="recorder-watchdog", daemon=True).start()
         if self.mode == "screen":
             self._prepare_screen()
 
@@ -102,6 +115,9 @@ class Recorder:
         else:
             self._originals["pause"](interval)
         self._place_plot_window()
+        if self.mode == "screen":
+            self._start_grabber()  # screen frames come from a background thread
+            return
         now = time.monotonic()
         if now - self._last_capture >= self.capture_period:
             self._last_capture = now
@@ -145,8 +161,70 @@ class Recorder:
         if map_title:
             screen.place(map_title, screen.halves(self._area)[0])
 
+    # ------------------------------------------------------------------ end of the flight
+    def _hook_dronekit(self) -> None:
+        """Notices ``vehicle.mode = VehicleMode("RTL"/"LAND")`` in the lab.
+
+        The landing is long and dull, so the GIF ends ``tail_after_rtl_s`` after
+        the switch and the lab process exits (the SITL drone lands by itself).
+        """
+        if self.tail_after_rtl_s <= 0:
+            return
+        if not hasattr(collections, "MutableMapping"):  # the same patch the labs carry (dronekit, Py 3.10+)
+            collections.MutableMapping = collections.abc.MutableMapping
+        try:
+            import dronekit
+        except Exception:  # noqa: BLE001 - no dronekit: just record until the end
+            return
+        prop = dronekit.Vehicle.mode
+        recorder = self
+
+        def setter(vehicle, value):
+            prop.fset(vehicle, value)
+            if getattr(value, "name", value) in ("RTL", "LAND") and recorder._rtl_at is None:
+                recorder._rtl_at = time.monotonic()
+                print(f"[recorder] {getattr(value, 'name', value)}: kończę nagranie za {recorder.tail_after_rtl_s:.0f} s")
+
+        dronekit.Vehicle.mode = property(prop.fget, setter, prop.fdel, prop.__doc__)
+
+    def _watchdog(self) -> None:
+        interrupted_at: Optional[float] = None
+        while not self._stop.wait(0.5):
+            now = time.monotonic()
+            if self._rtl_at is not None and now - self._rtl_at >= self.tail_after_rtl_s:
+                self._finish_and_exit()
+            started = self.times[0] if self.times else None
+            if started is not None and self.max_flight_s > 0 and now - started > self.max_flight_s:
+                if interrupted_at is None:
+                    # labs like 05_a fly until Ctrl+C: send it ourselves, the lab then does RTL
+                    print(f"[recorder] lot trwa dłużej niż {self.max_flight_s:.0f} s - wysyłam Ctrl+C do labu")
+                    interrupted_at = now
+                    _thread.interrupt_main()
+                elif now - interrupted_at > 20:
+                    self._finish_and_exit()
+
+    def _finish_and_exit(self) -> None:
+        self._stop.set()
+        self.save()
+        print("[recorder] koniec nagrania - zamykam lab (dron w SITL wyląduje sam).")
+        sys.stdout.flush()
+        os._exit(0)
+
     # ------------------------------------------------------------------ frames
+    def _start_grabber(self) -> None:
+        if getattr(self, "_grabber", None) is None:
+            self._grabber = threading.Thread(target=self._grab_loop, name="recorder-grab", daemon=True)
+            self._grabber.start()
+
+    def _grab_loop(self) -> None:
+        while not self._stop.is_set() and self.mode == "screen":
+            started = time.monotonic()
+            self._capture(started)
+            self._stop.wait(max(0.0, self.capture_period - (time.monotonic() - started)))
+
     def _capture(self, when: float) -> None:
+        if self._saved:
+            return
         image = None
         if self.mode == "screen":
             try:
@@ -156,6 +234,8 @@ class Recorder:
                 self.mode = "plot"
                 self.width = 960
         if image is None:
+            if threading.current_thread() is not threading.main_thread():
+                return  # the plot buffer belongs to the GUI thread; _pause captures it from now on
             fig = self._plt.gcf()
             try:
                 fig.canvas.draw()
@@ -164,20 +244,33 @@ class Recorder:
                 print(f"[recorder] nie udało się złapać klatki: {error}")
                 return
         if image.width > self.width:
-            image = image.resize((self.width, round(image.height * self.width / image.width)), Image.LANCZOS)
+            factor = image.width // self.width
+            if factor >= 2:
+                image = image.reduce(factor)  # fast integer downscale
+            if image.width > self.width:
+                image = image.resize((self.width, round(image.height * self.width / image.width)), Image.BILINEAR)
         if self.frames and image.size != self.frames[0].size:  # window resized / mode switched
             if self.mode == "plot" and self.frames[0].width != image.width:
                 self.frames.clear()
                 self.times.clear()
             else:
                 image = image.resize(self.frames[0].size, Image.LANCZOS)
-        self.frames.append(image)
-        self.times.append(when)
+        with self._lock:
+            self.frames.append(image)
+            self.times.append(when)
 
     def save(self) -> None:
-        if self._saved:
-            return
-        self._saved = True
+        with self._lock:
+            if self._saved:
+                return
+            self._saved = True
+            self._stop.set()
+            self.frames, frames = [], self.frames
+            self.times, times = [], self.times
+        self._write(frames, times)
+
+    def _write(self, frames: list, times: list) -> None:
+        self.frames, self.times = frames, times
         if len(self.frames) < 2:
             print("[recorder] za mało klatek (skrypt nie doszedł do rysowania?) - GIF nie powstał.")
             return
@@ -214,9 +307,14 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--max-seconds", type=float, default=20.0, help="GIF length; longer flights are sped up")
     parser.add_argument("--gif-fps", type=int, default=10)
     parser.add_argument("--headless", action="store_true", help="no windows (Agg); implies --mode plot")
+    parser.add_argument("--tail-after-rtl", type=float, default=10.0,
+                        help="end the recording N s after the lab switches to RTL/LAND (0 = wait for the lab)")
+    parser.add_argument("--max-flight", type=float, default=300.0,
+                        help="after N s of recording send Ctrl+C to the lab (labs that fly until stopped)")
     args = parser.parse_args(argv)
     recorder = Recorder(args.output, mode=args.mode, max_seconds=args.max_seconds, gif_fps=args.gif_fps,
-                        headless=args.headless)
+                        headless=args.headless, tail_after_rtl_s=args.tail_after_rtl,
+                        max_flight_s=args.max_flight)
     run_script(args.script.resolve(), recorder)
 
 

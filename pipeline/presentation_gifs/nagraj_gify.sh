@@ -29,6 +29,9 @@
 #   LAB_VENV        Python dla labów (dronekit), domyślnie <repo>/venv (jeśli istnieje)
 #   SITL_TERMINAL   auto (xfce4-terminal, potem xterm) albo none (bez okien, logi w logs/)
 #   SITL_READY_S    ile sekund czekać po pojawieniu się mapy (domyślnie 8)
+#   SITL_SPEEDUP    przyspieszenie SITL dla misji z waypointami (domyślnie 2; pościg i roje zawsze 1)
+#   TAIL_AFTER_RTL_S  ile sekund nagrywać po RTL (domyślnie 10; lądowania nie nagrywamy)
+#   SWARM_FLIGHT_S  po ilu sekundach przerwać lab 05_a, który lata do Ctrl+C (domyślnie 90)
 
 set -uo pipefail
 
@@ -46,25 +49,33 @@ ARDUPILOT_VENV="${ARDUPILOT_VENV:-$HOME/venv-ardupilot}"
 LAB_VENV="${LAB_VENV:-$REPO/venv}"
 SITL_TERMINAL="${SITL_TERMINAL:-auto}"
 SITL_READY_S="${SITL_READY_S:-8}"
+FAST="${SITL_SPEEDUP:-2}"
+SWARM_FLIGHT_S="${SWARM_FLIGHT_S:-90}"
+TAIL_AFTER_RTL_S="${TAIL_AFTER_RTL_S:-10}"
 
-# --- eksperymenty: slot | symulator | opis -------------------------------------------
+# --- eksperymenty: slot | symulator | przyspieszenie SITL | maks. lot [s] | opis ----------
+# Przyspieszenie (sim_vehicle.py --speedup) tylko tam, gdzie lab nie liczy czasu zegarem
+# ściennym: pościg i roje sterują w pętli z time.time(), więc lecą w czasie rzeczywistym.
 SLOTS=(
-    "00_start|single|Pierwszy lot (opcjonalnie)"
-    "00_serce|single|Dron rysuje serce (opcjonalnie)"
-    "01_wiatr|single|Misja 1: wiatr"
-    "02_skanowanie|single|Misja 2: skanowanie terenu"
-    "03_tsp|single|Misja 3: kurier (TSP)"
-    "04_poligon|single|Misja 4: wielokąt"
-    "05_poscig|single|Misja 5: pościg"
-    "06_inspekcja|single|Misja 6: inspekcja budynku"
-    "07_cucker_smale|swarm3|Misja 7: rój (3 drony)"
-    "08_rozdzielenie_roju|swarm8|Misja 8: rozdzielenie roju (8 dronów)"
-    "09_arena|arena|Misja 9: arena"
+    "00_start|single|$FAST|180|Pierwszy lot (opcjonalnie)"
+    "00_serce|single|$FAST|240|Dron rysuje serce (opcjonalnie)"
+    "01_wiatr|single|$FAST|120|Misja 1: wiatr"
+    "02_skanowanie|single|$FAST|300|Misja 2: skanowanie terenu"
+    "03_tsp|single|$FAST|300|Misja 3: kurier (TSP)"
+    "04_poligon|single|$FAST|300|Misja 4: wielokąt"
+    "05_poscig|single|1|180|Misja 5: pościg"
+    "06_inspekcja|single|$FAST|300|Misja 6: inspekcja budynku"
+    "07_cucker_smale|swarm3|1|$SWARM_FLIGHT_S|Misja 7: rój (3 drony)"
+    "08_rozdzielenie_roju|swarm8|1|300|Misja 8: rozdzielenie roju (8 dronów)"
+    "09_arena|arena|1|0|Misja 9: arena"
 )
 
-slot_name() { echo "${1%%|*}"; }
-slot_sim()  { local rest="${1#*|}"; echo "${rest%%|*}"; }
-slot_desc() { echo "${1##*|}"; }
+field()      { echo "$1" | cut -d'|' -f"$2"; }
+slot_name()  { field "$1" 1; }
+slot_sim()   { field "$1" 2; }
+slot_speed() { field "$1" 3; }
+slot_limit() { field "$1" 4; }
+slot_desc()  { field "$1" 5; }
 is_optional() { [[ "$(slot_name "$1")" == 00_* ]]; }
 has_gif() { [[ -f "$GIFS_DIR/$(slot_name "$1").gif" ]]; }
 
@@ -126,8 +137,8 @@ stop_sitl() {
     pkill -9 -f sim_vehicle.py 2>/dev/null
 }
 
-start_single() {
-    local cmd="${SIM_ACTIVATE}cd '$ARDUPILOT_DIR/ArduCopter' && '$SIM' -v ArduCopter --no-rebuild -w --map --out=127.0.0.1:14550"
+start_single() {  # $1 = speedup
+    local cmd="${SIM_ACTIVATE}cd '$ARDUPILOT_DIR/ArduCopter' && '$SIM' -v ArduCopter --no-rebuild -w --speedup ${1:-1} --map --out=127.0.0.1:14550"
     case "$SITL_TERMINAL" in
         xfce4-terminal) xfce4-terminal --disable-server --minimize --title "gif-sitl" -x bash -c "$cmd" >/dev/null 2>&1 & ;;
         xterm) xterm -iconic -T "gif-sitl" -e bash -c "$cmd" >/dev/null 2>&1 & ;;
@@ -158,11 +169,11 @@ hide_terminals() {
     done
 }
 
-start_sim() {  # $1 = single | swarm3 | swarm8
+start_sim() {  # $1 = single | swarm3 | swarm8, $2 = speedup
     stop_sitl
-    echo ">>> start SITL: $1"
+    echo ">>> start SITL: $1 (x${2:-1})"
     case "$1" in
-        single) start_single ;;
+        single) start_single "${2:-1}" ;;
         swarm3) bash "$SWARM_DIR/start_swarm.sh" >"$LOG_DIR/swarm.log" 2>&1 ;;
         swarm8) bash "$SWARM_DIR/start_swarm_2.sh" >"$LOG_DIR/swarm.log" 2>&1 ;;
     esac
@@ -171,8 +182,9 @@ start_sim() {  # $1 = single | swarm3 | swarm8
 }
 
 # --- nagrywanie --------------------------------------------------------------------------
-record_lab() {  # $1 = slot
-    "$PY" -m pipeline.presentation_gifs record "$1" --yes --no-frames --max-seconds "$MAX_SECONDS"
+record_lab() {  # $1 = slot, $2 = max flight [s]
+    "$PY" -m pipeline.presentation_gifs record "$1" --yes --no-frames --max-seconds "$MAX_SECONDS" \
+        --max-flight "${2:-300}" --tail-after-rtl "$TAIL_AFTER_RTL_S"
 }
 
 record_arena() {
@@ -258,8 +270,8 @@ for entry in "${QUEUE[@]}"; do
         if [[ "$sim" == "arena" ]]; then
             record_arena
         else
-            start_sim "$sim"
-            record_lab "$name"
+            start_sim "$sim" "$(slot_speed "$entry")"
+            record_lab "$name" "$(slot_limit "$entry")"
             stop_sitl
         fi
         after="$(stat -c %Y "$GIFS_DIR/$name.gif" 2>/dev/null || echo 0)"
