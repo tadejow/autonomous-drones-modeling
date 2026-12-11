@@ -107,27 +107,44 @@
 }
 
 % ---------------- MISJA 4: POLIGON ----------------
-\begin{frame}{\misja{4}Teren o dziwnym kształcie}
-    \small
-    Gdy obszar do przeszukania ma nieregularny kształt, algorytm prowadzi równoległe linie „zamiatania” i szuka, gdzie przecinają krawędzie \textbf{wielokąta}. Punkt przecięcia daje proporcja z trójkątów podobnych.
+\begin{frame}{\misja{4}Teren o dziwnym kształcie: jak powstaje trasa?}
+    \footnotesize
+    \begin{enumerate}
+        \item Kładziemy na mapę poziome linie co \textbf{15 m} (tyle, ile widzi kamera) -- niebieskie kropkowane linie na rysunku a).
+        \item Na każdej linii liczymy 2 punkty: gdzie \textbf{wchodzi w pole} i gdzie \textbf{z niego wychodzi} (czerwone kropki). Pomaga Tales: jeśli linia leży w połowie wysokości boku, to przecina go też w połowie jego szerokości.
+        \item Dron leci wzdłuż linii od kropki do kropki, przeskakuje 15 m wyżej i wraca w drugą stronę: ``wąż'' z rysunku b).
+    \end{enumerate}
+    \vspace{-0.2cm}
     \begin{center}
-        \includegraphics[height=0.6\textheight]{figures/08_rys1_zamiatanie.png}
+        \includegraphics[height=0.5\textheight]{figures/08_rys1_zamiatanie.png}
+    \end{center}
+    \vspace{-0.35cm}
+    \zlekcji{trójkąty podobne, twierdzenie Talesa.}
+\end{frame}
+
+\begin{frame}{\misja{4}Ile zyskujemy?}
+    \begin{center}
+        \includegraphics[height=0.62\textheight]{figures/08_rys_wielokat_vs_kwadrat.png}
     \end{center}
     \vspace{-0.3cm}
-    \zlekcji{trójkąty podobne, twierdzenie Talesa.}
+    \small
+    Ten sam teren, pasy co 15 m. Zamiast kosić cały prostokąt opisany na polu, dron przycina każdy pas do granic. Trasa jest krótsza o \textbf{227 m (13\%)}, bo dron nie lata nad \textbf{3000 m\textsuperscript{2}} poza polem. Im mniej pole przypomina prostokąt, tym większy zysk: dla trójkąta prawie \textbf{połowa} trasy.
 \end{frame}
 
 \begin{frame}{\misja{4}Pułapka: teren w kształcie litery U}
     \begin{columns}[c]
         \begin{column}{0.45\textwidth}
             \small
-            \pytanie{\normalsize Co zrobi dron nad „dziurą” w środku?}
-            \vspace{0.3cm}
-
-            \uncover<2->{Linie zamiatania przecinają kształt U w \textbf{4 punktach}. Prosty program bierze tylko skrajne (min i max) i \textbf{przelatuje nad wcięciem} -- czerwone odcinki.
+            Pole ma wycięcie w środku, np. staw albo budynek, nad którym nie trzeba latać.
 
             \vspace{0.2cm}
-            Dla wielokątów wklęsłych trzeba dzielić obszar na kawałki wypukłe. To już zadanie dla studentów!}
+            \pytanie{\normalsize Co zrobi dron nad „dziurą” w środku?}
+            \vspace{0.2cm}
+
+            \uncover<2->{W górnej części każda linia przecina brzeg pola \textbf{4 razy}: wchodzi, wychodzi przy wycięciu, znowu wchodzi i wychodzi. Nasz program pamięta tylko \textbf{pierwszą i ostatnią} kropkę, więc leci prosto i \textbf{przelatuje nad wycięciem} (czerwone odcinki): traci czas i baterię.
+
+            \vspace{0.2cm}
+            Poprawka: pociąć U na 3 prostokąty i każdy „skosić” osobno.}
         \end{column}
         \begin{column}{0.55\textwidth}
             \begin{center}
