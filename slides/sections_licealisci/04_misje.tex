@@ -64,23 +64,23 @@
 
 % ---------------- MISJA 3: TSP ----------------
 
-\begin{frame}{\misja{3}Odpowiedź na zagadkę}
+\begin{frame}{\misja{3}Kurier: ile jest tras?}
     \begin{columns}[c]
         \begin{column}{0.36\textwidth}
             \small
-            To słynny \textbf{Problem Komiwojażera} (TSP). Pierwszy adres wybieramy na 20 sposobów, drugi na 19, trzeci na 18\dots
-            \[ \frac{20!}{2} \approx 1{,}2\cdot 10^{18}\ \text{tras} \]
-            (dzielimy przez 2, bo trasa wspak ma tę samą długość).
+            \pytanie{\normalsize Ile tras ma kurier z 20 paczkami?}
 
-            \vspace{0.2cm}
+            \vspace{0.15cm}
+            \uncover<2->{To słynny \textbf{Problem Komiwojażera} (TSP). Pierwszy adres wybieramy na 20 sposobów, drugi na 19, trzeci na 18\dots
+            \[ \frac{20!}{2} \approx 1{,}2\cdot 10^{18}\ \text{tras} \]
+            (trasa wspak liczy się raz).
+
+            \vspace{0.1cm}
             Sprawdzając milion tras na sekundę:
             \begin{itemize}
                 \item 15 paczek -- ok. \textbf{8 dni},
                 \item 20 paczek -- ok. \textbf{38 573 lat}.
-            \end{itemize}
-            Poprawna odpowiedź: \textbf{D}.
-            \vspace{0.2cm}
-
+            \end{itemize}}
             \zlekcji{kombinatoryka, silnia $n!$}
         \end{column}
         \begin{column}{0.64\textwidth}
