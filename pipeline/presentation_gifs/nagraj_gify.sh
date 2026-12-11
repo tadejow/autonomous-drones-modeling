@@ -105,7 +105,7 @@ PY="$(command -v python3)"
 cd "$REPO" || exit 1
 
 [[ -x "$SIM" ]] || { echo "BŁĄD: nie ma $SIM (ustaw ARDUPILOT_DIR)."; exit 1; }
-"$PY" -c "import dronekit, matplotlib, PIL" 2>/dev/null \
+"$PY" -c "import importlib.util as u; assert all(u.find_spec(m) for m in ('dronekit', 'matplotlib', 'PIL'))" 2>/dev/null \
     || { echo "BŁĄD: $PY nie ma dronekit/matplotlib/pillow (aktywuj venv repo albo ustaw LAB_VENV)."; exit 1; }
 command -v wmctrl >/dev/null || echo "UWAGA: brak wmctrl (sudo apt install wmctrl) - okna nie ułożą się same."
 command -v xdotool >/dev/null || echo "WSKAZÓWKA: sudo apt install xdotool - wtedy terminale symulatorów same się schowają."
