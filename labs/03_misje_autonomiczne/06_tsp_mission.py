@@ -127,8 +127,6 @@ def main():
     from pipeline.visualization.plotter import DronePlotter
     plotter = DronePlotter(title="Misje Autonomiczne: Logistyka (TSP)", trail_length=2000)
     plotter.set_view(elev=90, azim=-90)
-    # Punkty dostaw w kolejności z TSP (local_frame: x = North, y = East, jak drone_pos)
-    plotter.set_waypoints([(n, e, ALTITUDE) for n, e in optimized_route], base=(0.0, 0.0, 0.0))
 
     # 4. Execute the mission
     print("\nArming motors and taking off...")
@@ -165,7 +163,6 @@ def main():
         if current_delivery > max_deliveries: 
             current_delivery = max_deliveries
         
-        plotter.set_visited(max(0, next_wp - 2))  # commands.next: 1 = punkt nad bazą, 2 = pierwsza dostawa
         print(f"[Monitoring] Delivery progress: {current_delivery}/{max_deliveries}")
         
         if vehicle.mode.name == "RTL":
