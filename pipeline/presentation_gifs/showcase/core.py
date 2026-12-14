@@ -123,6 +123,19 @@ class Drone:
             0, 0, 0, MAV.MAV_FRAME_LOCAL_NED, mask, 0, 0, 0, v_north, v_east, -v_up, 0, 0, 0, yaw, 0)
         self.vehicle.send_mavlink(msg)
 
+    def track(self, north: float, east: float, up: float, v_north: float, v_east: float, v_up: float = 0.0) -> None:
+        """Position + velocity setpoint (GUIDED) for following a moving point along a path.
+
+        The velocity is the feed-forward, the position removes the drift, so the copter stays
+        on the curve instead of cutting or widening its bends (velocity alone does that).
+        """
+        lat, lon = to_latlon(north, east)
+        mask = 0b0000_1111_1100_0000  # use position and velocity, ignore acceleration, yaw and yaw rate
+        msg = self.vehicle.message_factory.set_position_target_global_int_encode(
+            0, 0, 0, MAV.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, mask, int(round(lat * 1e7)), int(round(lon * 1e7)), up,
+            v_north, v_east, -v_up, 0, 0, 0, 0, 0)
+        self.vehicle.send_mavlink(msg)
+
     def look_at(self, north: float, east: float, up: float = 0.0) -> None:
         """Points the nose (camera) at a scene point (GUIDED or AUTO) with DO_SET_ROI (every version)."""
         lat, lon = to_latlon(north, east)

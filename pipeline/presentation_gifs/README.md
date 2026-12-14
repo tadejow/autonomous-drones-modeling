@@ -127,7 +127,7 @@ Układ współrzędnych sceny: północ, wschód (m) od początku sceny i wysoko
 
 | Nazwa | Opis |
 |---|---|
-| `Drone` | `position()`, `velocity()`, `attitude()`, `speed()`, `mode`; `arm_and_takeoff()`, `goto()`, `set_speed()`, `set_velocity()` (GUIDED, NED, opcjonalnie kurs), `look_at()` (`DO_SET_ROI`), `set_param()`, `upload_mission()`, `start_mission()`, `mission_item`, `return_home()`, `land()` |
+| `Drone` | `position()`, `velocity()`, `attitude()`, `speed()`, `mode`; `arm_and_takeoff()`, `goto()`, `set_speed()`, `set_velocity()` (GUIDED, NED, opcjonalnie kurs), `track()` (punkt + prędkość: lot po krzywej), `look_at()` (`DO_SET_ROI`), `set_param()`, `upload_mission()`, `start_mission()`, `mission_item`, `return_home()`, `land()` |
 | `waypoint()`, `change_speed()`, `region_of_interest()`, `clear_region_of_interest()` | elementy misji AUTO (te same na każdej wersji ArduPilota) |
 | `connect(count)` | łączy się równolegle z dronami 0…count-1 |
 | `take_off(drones, height, tick)` | start wszystkich, w międzyczasie rysowanie |

@@ -2,8 +2,8 @@
 
 Krzywa x(t) = 16 sin³t, y(t) = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (w skali 3 m).
 Punkt zadany (pomarańczowa kropka) przesuwa się po krzywej ze stałą prędkością 5 m/s, a
-dron w trybie GUIDED dostaje prędkość = pochodna krzywej + poprawka w stronę punktu. Ślad
-drona rysuje serce w 3D i na mapie MAVProxy.
+dron w trybie GUIDED dostaje ten punkt razem z prędkością (pochodna krzywej) jako
+wyprzedzenie. Ślad drona rysuje serce w 3D i na mapie MAVProxy.
 """
 
 from __future__ import annotations
@@ -86,10 +86,8 @@ def main() -> None:
         d = tangent(t_param)
         t_param = min(2 * math.pi, t_param + SPEED * dt / max(1e-6, float(np.linalg.norm(d))))
         p, d = heart(t_param), tangent(t_param)
-        pos = drone.position()
-        if pos is not None:
-            command = d / max(1e-6, float(np.linalg.norm(d))) * SPEED + 0.8 * (p - np.array(pos))
-            drone.set_velocity(float(command[0]), float(command[1]), float(0.8 * (HEIGHT - pos[2])))
+        v = d / max(1e-6, float(np.linalg.norm(d))) * SPEED
+        drone.track(float(p[0]), float(p[1]), HEIGHT, float(v[0]), float(v[1]))
         draw(t_param)
     drone.goto(start[0], start[1], HEIGHT)
     stage.flash("Serce gotowe: jedna pętla t od 0 do 2π", colour=RED, seconds=5)
