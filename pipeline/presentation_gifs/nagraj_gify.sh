@@ -45,14 +45,42 @@ PY="$(command -v python3)"
     echo "  cd $REPO && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt"
     exit 1
 }
+"$PY" -c "import tkinter" 2>/dev/null || echo "UWAGA: Python bez tkintera (sudo apt install python3-tk) - nie będzie okna 3D."
 command -v wmctrl >/dev/null || echo "UWAGA: brak wmctrl (sudo apt install wmctrl) - okna nie ułożą się same."
+
+# Bez ekranu (np. przez ssh): wirtualny ekran Xvfb 1920x1080 z prostym menedżerem okien,
+# bo nagrywany jest ekran, a wmctrl układa okna tylko przy działającym menedżerze okien.
+XVFB_PIDS=()
+cleanup() { [[ ${#XVFB_PIDS[@]} -gt 0 ]] && kill "${XVFB_PIDS[@]}" 2>/dev/null; }
+trap cleanup EXIT
+if [[ -z "${DISPLAY:-}" ]]; then
+    if ! command -v Xvfb >/dev/null; then
+        echo "BŁĄD: brak ekranu (DISPLAY). Uruchom w sesji graficznej albo doinstaluj wirtualny ekran:"
+        echo "  sudo apt install xvfb openbox"
+        exit 1
+    fi
+    export DISPLAY=:87
+    Xvfb "$DISPLAY" -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
+    XVFB_PIDS+=($!)
+    sleep 1.5
+    for wm in openbox xfwm4 metacity fluxbox icewm; do
+        if command -v "$wm" >/dev/null; then
+            "$wm" >/dev/null 2>&1 &
+            XVFB_PIDS+=($!)
+            break
+        fi
+    done
+    [[ ${#XVFB_PIDS[@]} -gt 1 ]] || echo "UWAGA: brak menedżera okien (sudo apt install openbox) - okna nie ułożą się same."
+    sleep 1
+    echo "Ekran wirtualny $DISPLAY (Xvfb). GIF-y trafią do slides/gifs/."
+fi
 
 echo "ArduPilot: $ARDUPILOT_DIR"
 cd "$REPO" || exit 1
 if [[ $# -eq 0 ]]; then
-    exec "$PY" -m pipeline.presentation_gifs menu
+    "$PY" -m pipeline.presentation_gifs menu
+elif [[ "$1" == -* && "$1" != "--all" && "$1" != "--missing" ]]; then
+    "$PY" -m pipeline.presentation_gifs menu "$@"
+else
+    "$PY" -m pipeline.presentation_gifs record "$@"
 fi
-if [[ "$1" == -* && "$1" != "--all" && "$1" != "--missing" ]]; then
-    exec "$PY" -m pipeline.presentation_gifs menu "$@"
-fi
-exec "$PY" -m pipeline.presentation_gifs record "$@"

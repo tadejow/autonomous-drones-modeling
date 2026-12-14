@@ -15,7 +15,9 @@ python3 -m venv venv && source venv/bin/activate && pip install -r requirements.
 
 Dla każdego slotu skrypt sam: startuje świeże symulatory (binarka `build/sitl/bin/arducopter` z `ARDUPILOT_DIR`, domyślnie `/opt/ardupilot`, może być tylko do odczytu, bo każdy symulator pracuje w `~/.cache/presentation_gifs/sitl/I<n>`), otwiera jedną mapę MAVProxy podłączoną do wszystkich dronów, czeka na heartbeat każdego drona, uruchamia scenariusz pod nagrywarką, zapisuje `slides/gifs/<slot>.gif` i zatrzymuje SITL. Na końcu robi klatki dla LaTeX-a (`slides/gifs/gif_do_klatek.py`), z `--pdf` kompiluje slajdy. Nie ruszaj okien w trakcie nagrania (nagrywany jest ekran). Ctrl+C przerywa i sprząta symulatory.
 
-Potrzebne: `wmctrl` (układ okien), Python z MAVProxy i wxPython dla mapy (`ARDUPILOT_VENV`, domyślnie `$ARDUPILOT_DIR/venv`, potem `~/venv-ardupilot`), venv repo z `requirements.txt` (`LAB_VENV`, domyślnie `<repo>/venv`).
+Bez ekranu (np. przez `ssh`) skrypt sam uruchamia wirtualny ekran 1920×1080 (`Xvfb` + `openbox`, `sudo apt install xvfb openbox`); w sesji graficznej nagrywa zwykły ekran.
+
+Potrzebne: `wmctrl` (układ okien), `python3-tk` (okno 3D), Python z MAVProxy i wxPython dla mapy (`ARDUPILOT_VENV`, domyślnie `$ARDUPILOT_DIR/venv`, potem `~/venv-ardupilot`), venv repo z `requirements.txt` (`LAB_VENV`, domyślnie `<repo>/venv`).
 
 Menu i polecenia w Pythonie (z katalogu głównego repo):
 
