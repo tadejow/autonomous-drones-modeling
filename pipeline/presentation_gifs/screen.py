@@ -47,14 +47,20 @@ def work_area() -> Optional[Box]:
     return None
 
 
-def find_map_title() -> Optional[str]:
+def find_title(pattern: "re.Pattern[str] | str") -> Optional[str]:
+    """Exact title of the first window whose title matches ``pattern`` (``wmctrl -l``), or None."""
     if not has_wmctrl():
         return None
+    regex = re.compile(pattern) if isinstance(pattern, str) else pattern
     for line in _run(["wmctrl", "-l"]).splitlines():
         title = " ".join(line.split()[3:])
-        if MAP_TITLE.search(title):
+        if regex.search(title):
             return title
     return None
+
+
+def find_map_title() -> Optional[str]:
+    return find_title(MAP_TITLE)
 
 
 def place(title: str, box: Box) -> None:
@@ -68,10 +74,15 @@ def place(title: str, box: Box) -> None:
 
 
 def halves(area: Box) -> tuple[Box, Box]:
+    return split(area, 0.5)
+
+
+def split(area: Box, left_fraction: float) -> tuple[Box, Box]:
+    """Left box (map) taking ``left_fraction`` of the width and the right box (plot)."""
     x, y, w, h = area
-    half = w // 2
+    left = int(round(w * left_fraction))
     height = max(h - TITLE_BAR_PX, 200)
-    return (x, y, half, height), (x + half, y, w - half, height)
+    return (x, y, left, height), (x + left, y, w - left, height)
 
 
 def grab(area: Optional[Box]) -> Image.Image:

@@ -27,7 +27,10 @@ import atexit
 import collections
 import collections.abc
 import functools
+import importlib
+import multiprocessing
 import os
+import re
 import threading
 import runpy
 import sys
@@ -40,9 +43,49 @@ import numpy as np
 from PIL import Image
 
 from pipeline.presentation_gifs import screen
+from pipeline.presentation_gifs.showcase.palette import key_colours
+
+CURRENT: Optional["Recorder"] = None  # the recorder of this process, if any
+
+
+def set_capturing(enabled: bool) -> None:
+    """Scripts that know when their action starts (the showcase scenarios) switch frames on/off.
+
+    Screen frames come from a background thread, started here at the latest: a scenario whose
+    window lives in another process (the arena) never calls ``plt.pause`` in this one.
+    """
+    if CURRENT is not None:
+        CURRENT.capturing = enabled
+        if enabled and CURRENT.mode == "screen":
+            CURRENT._start_grabber()
+
 
 LAYOUT_RETRIES_S = (0.5, 2.0, 5.0)  # window managers may still move a window just after mapping it
+EXTERNAL_LAYOUT_S = (1.0, 2.0, 4.0, 6.0, 9.0)  # after the external window appears (it may place itself first)
+PALETTE_SAMPLES = 8  # frames that build the one palette shared by the whole GIF
 CONNECT_TIMEOUT_S = 180  # dronekit default is 30 s; a swarm of 8 SITL instances on a 2-CPU VM needs more
+
+
+class OutputWatcher:
+    """Tee for ``sys.stdout``: calls ``on_line(line)`` for every printed line (start/stop markers)."""
+
+    def __init__(self, stream, on_line) -> None:
+        self.stream = stream
+        self.on_line = on_line
+        self.buffer = ""
+
+    def write(self, text: str) -> int:
+        self.buffer += text
+        while "\n" in self.buffer:
+            line, self.buffer = self.buffer.split("\n", 1)
+            try:
+                self.on_line(line)
+            except Exception:  # noqa: BLE001 - never break the program's output
+                pass
+        return self.stream.write(text)
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
 
 
 class Recorder:
@@ -76,9 +119,16 @@ class Recorder:
         self._airborne: set[int] = set()
         self._low_since: dict[int, float] = {}
         self._landed_at: Optional[float] = None
+        self.capturing = True
+        self.map_fraction = 0.5
+        self.external_window: Optional[re.Pattern[str]] = None
 
     # ------------------------------------------------------------------ hooks
     def install(self) -> None:
+        global CURRENT
+        CURRENT = self
+        # run as ``python -m ...recorder`` this module is ``__main__``; scenarios import it by name
+        importlib.import_module("pipeline.presentation_gifs.recorder").CURRENT = self
         if self.headless:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt  # after choosing the backend
@@ -97,6 +147,8 @@ class Recorder:
         threading.Thread(target=self._watchdog, name="recorder-watchdog", daemon=True).start()
         if self.mode == "screen":
             self._prepare_screen()
+            if self.external_window is not None and self._area is not None:
+                threading.Thread(target=self._place_external_loop, name="recorder-layout", daemon=True).start()
 
     def _prepare_screen(self) -> None:
         self._area = screen.work_area()
@@ -106,7 +158,7 @@ class Recorder:
             return
         map_title = screen.find_map_title()
         if map_title:
-            screen.place(map_title, screen.halves(self._area)[0])
+            screen.place(map_title, screen.split(self._area, self.map_fraction)[0])
         else:
             print("[recorder] nie znalazłem okna mapy MAVProxy ('Map'); czy SITL działa z --map?")
         self._layout_due = list(LAYOUT_RETRIES_S)
@@ -140,7 +192,64 @@ class Recorder:
             self.save()
         return self._originals["close"](*args, **kwargs)
 
+    # ------------------------------------------------------------------ start / stop on printed lines
+    def watch_output(self, start_on: Optional[str], stop_on: Optional[str], stop_tail_s: float = 3.0) -> None:
+        """Records only between a line matching ``start_on`` and ``stop_on`` (+ ``stop_tail_s``).
+
+        For programs that draw in another process (the arena's 3D window): frames come from
+        screen grabs, the markers from what the program prints (e.g. "FIGHT!").
+        """
+        import re
+
+        start = re.compile(start_on) if start_on else None
+        stop = re.compile(stop_on) if stop_on else None
+        if start:
+            self.capturing = False
+        recorder = self
+
+        def on_line(line: str) -> None:
+            if start and not recorder.capturing and not recorder._saved and start.search(line):
+                recorder.capturing = True
+                recorder._start_grabber()
+            elif stop and recorder.capturing and stop.search(line):
+                threading.Timer(stop_tail_s, recorder._finish_and_interrupt).start()
+
+        sys.stdout = OutputWatcher(sys.stdout, on_line)
+
+    def _finish_and_interrupt(self) -> None:
+        self.save()
+        print("[recorder] koniec nagrania - przerywam program.")
+        _thread.interrupt_main()
+        threading.Timer(20.0, _exit_with_children).start()
+
     # ------------------------------------------------------------------ window layout
+    def place_external_window(self, pattern: str) -> None:
+        """For programs that draw in another process (the arena): puts the window whose title
+        matches ``pattern`` into the right box and the map into the left one.
+
+        The window may place itself first (the arena's 3D window goes to the right half), so
+        the placement is repeated a few times after the window appears (``EXTERNAL_LAYOUT_S``).
+        """
+        self.external_window = re.compile(pattern)  # the loop starts in install(), once the screen is known
+
+    def _place_external_loop(self) -> None:
+        left, right = screen.split(self._area, self.map_fraction)
+        first_seen: Optional[float] = None
+        due = list(EXTERNAL_LAYOUT_S)
+        while due and not self._stop.wait(0.5):
+            title = screen.find_title(self.external_window)
+            if title is None:
+                continue
+            now = time.monotonic()
+            first_seen = first_seen or now
+            if now - first_seen < due[0]:
+                continue
+            due.pop(0)
+            screen.place(title, right)
+            map_title = screen.find_map_title()
+            if map_title:
+                screen.place(map_title, left)
+
     def _place_plot_window(self) -> None:
         if not self._layout_due or self._area is None:
             return
@@ -154,7 +263,7 @@ class Recorder:
         if now - self._mapped_at < self._layout_due[0]:
             return
         self._layout_due.pop(0)
-        x, y, w, h = screen.halves(self._area)[1]
+        x, y, w, h = screen.split(self._area, self.map_fraction)[1]
         try:
             window.attributes("-zoomed", False)
         except Exception:  # noqa: BLE001 - not every Tk build has -zoomed
@@ -164,7 +273,7 @@ class Recorder:
         screen.place(window.wm_title(), (x, y, w, h))
         map_title = screen.find_map_title()
         if map_title:
-            screen.place(map_title, screen.halves(self._area)[0])
+            screen.place(map_title, screen.split(self._area, self.map_fraction)[0])
 
     # ------------------------------------------------------------------ end of the flight
     def _hook_dronekit(self) -> None:
@@ -273,7 +382,7 @@ class Recorder:
             self._stop.wait(max(0.0, self.capture_period - (time.monotonic() - started)))
 
     def _capture(self, when: float) -> None:
-        if self._saved:
+        if self._saved or not self.capturing:
             return
         image = None
         if self.mode == "screen":
@@ -329,7 +438,7 @@ class Recorder:
         n = max(2, min(len(self.frames), round(length * self.gif_fps)))
         wanted = np.linspace(self.times[0], self.times[-1], n)
         indices = np.searchsorted(self.times, wanted).clip(0, len(self.frames) - 1)
-        chosen = [self.frames[i] for i in indices]
+        chosen = _shared_palette([self.frames[i] for i in indices])
         durations = [max(20, round(1000 * length / n))] * len(chosen)
         durations[-1] = round(1000 * self.hold_last_s)
         self.output.parent.mkdir(parents=True, exist_ok=True)
@@ -338,11 +447,53 @@ class Recorder:
         print(f"[recorder] zapisano {self.output}: {len(chosen)} klatek, lot {flight:.0f} s -> GIF {length:.0f} s")
 
 
+def _shared_palette(frames: list) -> list:
+    """Quantizes every frame with one palette and no dithering.
+
+    With a palette per frame (Pillow's default) and dithering, even the static parts of the
+    screen (map, ground, labels) come out different in every frame, so nothing can be reused
+    and a 30 s GIF weighs 50 MB. With one palette the unchanged pixels stay identical and
+    Pillow stores only the changed rectangle of each frame (a few MB in total).
+    """
+    count = len(frames)
+    picks = [frames[round(k * (count - 1) / (PALETTE_SAMPLES - 1))] for k in range(min(count, PALETTE_SAMPLES))]
+    width, height = picks[0].width // 2, picks[0].height // 2
+    sheet = Image.new("RGB", (width, height * len(picks)))
+    for row, frame in enumerate(picks):
+        sheet.paste(frame.resize((width, height), Image.BILINEAR), (0, row * height))
+    # small accents (an orange target, a red balloon) cover too few pixels to win palette entries
+    # on their own: the showcase colours get reserved entries, the frames choose the rest
+    keys = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in key_colours()]
+    free = 255 - len(keys)  # one index stays free for transparency
+    chosen = sheet.quantize(colors=free, method=Image.Quantize.MEDIANCUT).getpalette()[:3 * free]
+    palette = Image.new("P", (1, 1))
+    palette.putpalette(chosen + [v for colour in keys for v in colour])
+    return [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
+
+
+def _exit_with_children() -> None:
+    """Hard exit that does not leave orphans behind (the arena's window runs in a child process)."""
+    for child in multiprocessing.active_children():
+        child.terminate()
+    os._exit(0)
+
+
 def run_script(script: Path, recorder: Recorder) -> None:
     recorder.install()
     sys.argv = [str(script)]
     try:
         runpy.run_path(str(script), run_name="__main__")
+    except KeyboardInterrupt:
+        print("\n[recorder] przerwano (Ctrl+C) - zapisuję to, co już nagrane.")
+    finally:
+        recorder.save()
+
+
+def run_module(module: str, recorder: Recorder, module_args: Optional[list[str]] = None) -> None:
+    recorder.install()
+    sys.argv = [module] + list(module_args or [])
+    try:
+        runpy.run_module(module, run_name="__main__", alter_sys=True)
     except KeyboardInterrupt:
         print("\n[recorder] przerwano (Ctrl+C) - zapisuję to, co już nagrane.")
     finally:
@@ -361,10 +512,33 @@ def main(argv: Optional[list[str]] = None) -> None:
                         help="end the recording N s after the lab switches to RTL/LAND (0 = wait for the lab)")
     parser.add_argument("--max-flight", type=float, default=300.0,
                         help="after N s of recording send Ctrl+C to the lab (labs that fly until stopped)")
+    parser.add_argument("--capture-fps", type=float, default=None, help="screen/plot frames per second")
+    parser.add_argument("--map-fraction", type=float, default=0.5, help="share of the screen width for the map")
+    parser.add_argument("--module", action="store_true", help="SCRIPT is a module name (python -m)")
+    parser.add_argument("--width", type=int, default=None, help="GIF width in pixels (default 960)")
+    parser.add_argument("--start-on", default=None, help="record from a printed line matching this regex")
+    parser.add_argument("--stop-on", default=None, help="stop a few seconds after a line matching this regex")
+    parser.add_argument("--stop-tail", type=float, default=3.0, help="seconds recorded after --stop-on")
+    parser.add_argument("--place-window", default=None,
+                        help="regex of a window drawn by another process (e.g. the arena) to put next to the map")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    module_args: list[str] = []
+    if "--" in argv:  # everything after "--" goes to the recorded module (e.g. the arena's options)
+        cut = argv.index("--")
+        argv, module_args = argv[:cut], argv[cut + 1:]
     args = parser.parse_args(argv)
     recorder = Recorder(args.output, mode=args.mode, max_seconds=args.max_seconds, gif_fps=args.gif_fps,
-                        headless=args.headless, tail_after_rtl_s=args.tail_after_rtl,
+                        capture_fps=args.capture_fps, width=args.width, headless=args.headless,
+                        tail_after_rtl_s=args.tail_after_rtl,
                         max_flight_s=args.max_flight)
+    recorder.map_fraction = args.map_fraction
+    if args.start_on or args.stop_on:
+        recorder.watch_output(args.start_on, args.stop_on, args.stop_tail)
+    if args.place_window:
+        recorder.place_external_window(args.place_window)
+    if args.module:
+        run_module(str(args.script), recorder, module_args)
+        return
     run_script(args.script.resolve(), recorder)
 
 

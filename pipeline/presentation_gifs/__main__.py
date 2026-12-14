@@ -1,17 +1,18 @@
-"""Manager: records the GIFs for slides/main_licealisci.tex.
+"""Recording studio for the GIFs of slides/main_licealisci.tex.
 
-Run from the repository root::
+Run from the repository root (or use ``nagraj_gify.sh``, which also activates the venv)::
 
-    python -m pipeline.presentation_gifs list                 # slots, scripts, what is already recorded
-    python -m pipeline.presentation_gifs record 01_wiatr      # one slot (also: record 1)
-    python -m pipeline.presentation_gifs record --missing     # all slots without a GIF, one after another
+    python -m pipeline.presentation_gifs                      # menu
+    python -m pipeline.presentation_gifs list                 # slots and what is already recorded
+    python -m pipeline.presentation_gifs record 01_wiatr 5    # chosen slots (name or number)
+    python -m pipeline.presentation_gifs record --missing     # all slots without a GIF
     python -m pipeline.presentation_gifs record --all         # everything again
-    python -m pipeline.presentation_gifs arena --kinematic    # Misja 9 without SITL
+    python -m pipeline.presentation_gifs arena --kinematic    # Misja 9 without SITL (replay of a new match)
     python -m pipeline.presentation_gifs frames               # GIF -> frames for LaTeX (also done after record)
 
-Before each lab the manager says which SITL setup it needs and waits for Enter.
-GIFs go to slides/gifs/<slot>.gif; after that slides/gifs/gif_do_klatek.py turns
-them into frames, so the next ``pdflatex main_licealisci.tex`` shows the animation.
+Each slot starts its own SITL (simulators of ``/opt/ardupilot`` or ``ARDUPILOT_DIR`` + one
+MAVProxy map), runs a ready-made scenario from ``showcase/`` (or the arena), records the map
+and the 3D view side by side and stops SITL again. GIFs go to ``slides/gifs/<slot>.gif``.
 """
 
 from __future__ import annotations
@@ -21,18 +22,18 @@ import subprocess
 import sys
 from typing import Optional
 
-from pipeline.presentation_gifs import arena
-from pipeline.presentation_gifs.catalog import REPO_ROOT, SLIDES_GIFS, SLOTS, Slot, find
+from pipeline.presentation_gifs import arena, studio
+from pipeline.presentation_gifs.catalog import REPO_ROOT, SLIDES_GIFS, SLOTS, Slot, find, key
 
 FRAMES_SCRIPT = SLIDES_GIFS / "gif_do_klatek.py"
 
 
 def cmd_list(_: argparse.Namespace) -> None:
-    print(f"{'slot':22} {'GIF':4} {'skrypt':55} SITL")
+    print(f"   {'slot':24} {'GIF':4} scenariusz")
     for slot in SLOTS:
         done = "tak" if slot.gif.exists() else "-"
         name = slot.name + (" (opc.)" if slot.optional else "")
-        print(f"{name:22} {done:4} {slot.script or 'pipeline/drones_battle (nagranie meczu)':55} {slot.sitl}")
+        print(f"{key(slot):>2} {name:24} {done:4} {slot.scenario}: {slot.title}")
 
 
 def to_frames(names: list[str]) -> None:
@@ -40,103 +41,160 @@ def to_frames(names: list[str]) -> None:
         subprocess.run([sys.executable, str(FRAMES_SCRIPT), *names], cwd=REPO_ROOT, check=False)
 
 
-def ask(slot: Slot, assume_yes: bool) -> str:
-    print("\n" + "=" * 72)
-    print(f"{slot.name}  |  {slot.title}")
-    print(f"skrypt: {slot.script or '-'}")
-    print(f"potrzebne: {slot.sitl}")
-    if assume_yes:
-        return "y"
-    answer = input("Enter = nagrywaj, s = pomiń, q = zakończ: ").strip().lower()
-    return answer or "y"
+def compile_slides() -> None:
+    from shutil import which
+
+    if which("pdflatex") is None:
+        print("(brak pdflatex - slajdy skompiluj u siebie)")
+        return
+    print(">>> kompilacja slides/main_licealisci.tex")
+    for _ in range(2):
+        result = subprocess.run(["pdflatex", "-interaction=nonstopmode", "main_licealisci.tex"],
+                                cwd=REPO_ROOT / "slides", capture_output=True, check=False)
+    print("PDF: slides/main_licealisci.pdf" if result.returncode == 0 else
+          "pdflatex zgłosił błąd (zobacz slides/main_licealisci.log)")
 
 
-def record_slot(slot: Slot, args: argparse.Namespace) -> bool:
-    if slot.name == "09_arena":
-        return arena.make_gif(slot.gif, recording=args.recording, kinematic=args.kinematic)
-    command = [sys.executable, "-m", "pipeline.presentation_gifs.recorder", str(slot.script_path), str(slot.gif),
-               "--mode", args.mode, "--max-seconds", str(args.max_seconds),
-               "--max-flight", str(args.max_flight), "--tail-after-rtl", str(args.tail_after_rtl)]
-    if args.headless:
-        command.append("--headless")
-    result = subprocess.run(command, cwd=REPO_ROOT, check=False)
-    if result.returncode != 0:
-        print(f"Skrypt {slot.script} zakończył się błędem ({result.returncode}).")
-    return slot.gif.exists()
+def record_one(slot: Slot, args: argparse.Namespace) -> bool:
+    if slot.name == "09_arena" and getattr(args, "arena_kinematic", False):
+        return arena.make_gif(slot.gif, kinematic=True)
+    return studio.record_scenario(slot, speedup=args.speedup, max_seconds=args.max_seconds)
+
+
+def record(slots: list[Slot], args: argparse.Namespace) -> None:
+    if not slots:
+        print("Nic do nagrania.")
+        return
+    print("Kolejka: " + " ".join(s.name for s in slots))
+    print("Każdy slot startuje własny SITL; nie ruszaj okien w trakcie nagrania. Ctrl+C przerywa.")
+    done, failed = [], []
+    for slot in slots:
+        while True:
+            print("\n" + "=" * 72)
+            try:
+                ok = record_one(slot, args)
+            except KeyboardInterrupt:
+                print("\nPrzerwano.")
+                ok = False
+                failed.append(slot.name)
+                break
+            if ok:
+                done.append(slot.name)
+                break
+            print(f"!!! {slot.name}: GIF nie powstał.")
+            if args.yes:
+                failed.append(slot.name)
+                break
+            answer = input("r = powtórz, Enter = dalej, q = koniec: ").strip().lower()
+            if answer == "r":
+                continue
+            failed.append(slot.name)
+            if answer == "q":
+                slots = []
+            break
+        if not slots:
+            break
+    if done and not args.no_frames:
+        print("\n>>> klatki dla LaTeX-a")
+        to_frames(done)
+        if args.pdf:
+            compile_slides()
+    print(f"\nNagrane:    {' '.join(done) or 'nic'}")
+    if failed:
+        print(f"Nie wyszło: {' '.join(failed)}")
+    print(f"GIF-y:      {SLIDES_GIFS}")
+
+
+def selected(args: argparse.Namespace) -> list[Slot]:
+    if args.all:
+        return [s for s in SLOTS if args.optional or not s.optional]
+    if args.missing:
+        return [s for s in SLOTS if not s.gif.exists() and (args.optional or not s.optional)]
+    if args.slots:
+        return [find(n) for n in args.slots]
+    raise SystemExit("Podaj slot(y), --missing albo --all (lista: python -m pipeline.presentation_gifs list).")
 
 
 def cmd_record(args: argparse.Namespace) -> None:
-    if args.all:
-        slots = [s for s in SLOTS if args.optional or not s.optional]
-    elif args.missing:
-        slots = [s for s in SLOTS if not s.gif.exists() and (args.optional or not s.optional)]
-    elif args.slots:
-        slots = [find(name) for name in args.slots]
-    else:
-        raise SystemExit("Podaj slot(y), --missing albo --all (lista: python -m pipeline.presentation_gifs list).")
-    recorded: list[str] = []
-    previous_sitl: Optional[str] = None
-    for slot in slots:
-        if previous_sitl and slot.sitl != previous_sitl and slot.name != "09_arena":
-            print(f"\nUWAGA: zmiana symulatora. Zatrzymaj poprzedni (np. ./labs/05_uklady_autonomiczne/stop_swarm.sh), "
-                  f"potem uruchom: {slot.sitl}")
-        answer = ask(slot, args.yes)
-        if answer == "q":
-            break
-        if answer == "s":
-            continue
-        if record_slot(slot, args):
-            recorded.append(slot.name)
-        previous_sitl = slot.sitl
-    if recorded and not args.no_frames:
-        to_frames(recorded)
-    print(f"\nNagrane: {', '.join(recorded) or 'nic'}.")
-    if recorded:
-        print("Teraz: cd slides && pdflatex main_licealisci.tex (dwa razy).")
+    record(selected(args), args)
+
+
+def cmd_menu(args: argparse.Namespace) -> None:
+    print("\nNagrania do slajdów (mapa MAVProxy po lewej, wizualizacja 3D po prawej):\n")
+    for slot in SLOTS:
+        mark = "[x]" if slot.gif.exists() else "[ ]"
+        extra = "  (opcjonalnie)" if slot.optional else ""
+        print(f"  {key(slot):>2}) {mark} {slot.name:22} {slot.title}{extra}")
+    print("\n   a) wszystkie misje 1-9     A) wszystkie z opcjonalnymi")
+    print("   m) tylko brakujące         albo klawisze, np. 2 5 9 s")
+    print("  q) wyjście")
+    choice = input("\nWybór: ").strip()
+    if choice in ("", "q", "Q"):
+        return
+    args.all = choice in ("a", "A")
+    args.optional = choice == "A"
+    args.missing = choice == "m"
+    args.slots = [] if (args.all or args.missing) else choice.replace(",", " ").split()
+    try:
+        slots = selected(args)
+    except (SystemExit, IndexError, ValueError) as error:
+        print(f"Nie rozumiem wyboru: {error}")
+        return
+    record(slots, args)
 
 
 def cmd_arena(args: argparse.Namespace) -> None:
     slot = find("09_arena")
-    if arena.make_gif(slot.gif, recording=args.recording, kinematic=args.kinematic, attacker=args.attacker,
-                      defender=args.defender, seed=args.seed) and not args.no_frames:
+    if args.kinematic:
+        ok = arena.make_gif(slot.gif, recording=args.recording, kinematic=True, attacker=args.attacker,
+                            defender=args.defender, seed=args.seed)
+    elif args.recording != "sitl":
+        ok = arena.make_gif(slot.gif, recording=args.recording)
+    else:
+        ok = studio.record_arena(slot, attacker=args.attacker, defender=args.defender)
+    if ok and not args.no_frames:
         to_frames([slot.name])
 
 
 def cmd_frames(args: argparse.Namespace) -> None:
-    subprocess.run([sys.executable, str(FRAMES_SCRIPT), *args.slots], cwd=REPO_ROOT, check=False)
+    to_frames(args.slots or [p.stem for p in sorted(SLIDES_GIFS.glob("*.gif"))])
+
+
+def add_record_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--speedup", type=float, default=None, help="przyspieszenie SITL (domyślnie: ze scenariusza)")
+    parser.add_argument("--max-seconds", type=float, default=None, help="długość GIF-a (domyślnie: ze slotu)")
+    parser.add_argument("--yes", "-y", action="store_true", help="po nieudanym nagraniu idź dalej bez pytania")
+    parser.add_argument("--no-frames", action="store_true", help="nie zamieniaj GIF-ów na klatki dla LaTeX-a")
+    parser.add_argument("--pdf", action="store_true", help="na końcu skompiluj slajdy (pdflatex)")
+    parser.add_argument("--arena-kinematic", action="store_true",
+                        help="Misja 9 bez SITL: nowy mecz w modelu kinematycznym (odtworzenie, bez mapy)")
 
 
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m pipeline.presentation_gifs",
-                                     description="Nagrywanie GIF-ów z labów do slajdów dla licealistów.")
-    sub = parser.add_subparsers(dest="command", required=True)
+                                     description="Nagrania GIF do slajdów dla licealistów (gotowe scenariusze na SITL).")
+    sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("list", help="sloty i stan nagrań").set_defaults(func=cmd_list)
 
-    rec = sub.add_parser("record", help="nagraj sloty (lab + SITL -> GIF)")
-    rec.add_argument("slots", nargs="*", help="np. 01_wiatr albo 1")
+    menu = sub.add_parser("menu", help="menu (domyślnie)")
+    add_record_options(menu)
+    menu.set_defaults(func=cmd_menu)
+
+    rec = sub.add_parser("record", help="nagraj sloty")
+    rec.add_argument("slots", nargs="*", help="np. 01_wiatr albo numer z listy")
     rec.add_argument("--all", action="store_true", help="wszystkie sloty po kolei")
     rec.add_argument("--missing", action="store_true", help="tylko sloty bez GIF-a")
     rec.add_argument("--optional", action="store_true", help="z --all/--missing: także 00_start i 00_serce")
-    rec.add_argument("--mode", choices=("screen", "plot"), default="screen",
-                     help="screen = mapa SITL + wykres obok siebie (domyślnie), plot = tylko wykres")
-    rec.add_argument("--max-seconds", type=float, default=20.0, help="długość GIF-a; dłuższe loty są przyspieszane")
-    rec.add_argument("--headless", action="store_true", help="bez okien (tylko wykres)")
-    rec.add_argument("--tail-after-rtl", type=float, default=10.0,
-                     help="kończ nagranie N s po RTL/LAND, bez lądowania (0 = czekaj na koniec labu)")
-    rec.add_argument("--max-flight", type=float, default=300.0,
-                     help="po N s wyślij Ctrl+C do labu (05_a lata, dopóki się go nie przerwie)")
-    rec.add_argument("--yes", "-y", action="store_true", help="nie pytaj przed każdym slotem")
-    rec.add_argument("--no-frames", action="store_true", help="nie zamieniaj GIF-ów na klatki dla LaTeX-a")
-    rec.add_argument("--recording", default="latest", help="arena: plik .jsonl albo latest")
-    rec.add_argument("--kinematic", action="store_true", help="arena: nowy mecz bez SITL")
+    add_record_options(rec)
     rec.set_defaults(func=cmd_record)
 
-    ar = sub.add_parser("arena", help="GIF Misji 9 z nagrania meczu")
-    ar.add_argument("--recording", default="latest", help="plik .jsonl albo latest (najnowszy w matches/)")
-    ar.add_argument("--kinematic", action="store_true", help="zagraj nowy mecz bez SITL")
-    ar.add_argument("--attacker", default="hunters", help="drużyna z teams/ (z --kinematic)")
-    ar.add_argument("--defender", default="tricksters", help="drużyna z teams/ (z --kinematic)")
+    ar = sub.add_parser("arena", help="Misja 9: mecz na SITL albo GIF z nagrania")
+    ar.add_argument("--recording", default="sitl",
+                    help="sitl (domyślnie: nowy mecz na SITL), latest albo plik .jsonl (odtworzenie)")
+    ar.add_argument("--kinematic", action="store_true", help="nowy mecz bez SITL (model kinematyczny)")
+    ar.add_argument("--attacker", default="hunters", help="drużyna z teams/")
+    ar.add_argument("--defender", default="tricksters", help="drużyna z teams/")
     ar.add_argument("--seed", type=int, default=1)
     ar.add_argument("--no-frames", action="store_true")
     ar.set_defaults(func=cmd_arena)
@@ -146,6 +204,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     fr.set_defaults(func=cmd_frames)
 
     args = parser.parse_args(argv)
+    if args.command is None:
+        args = parser.parse_args(["menu"] + (argv or sys.argv[1:]))
     args.func(args)
 
 
