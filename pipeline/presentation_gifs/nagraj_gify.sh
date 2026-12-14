@@ -29,6 +29,7 @@
 #   LAB_VENV        Python dla labów (dronekit), domyślnie <repo>/venv (jeśli istnieje)
 #   SITL_TERMINAL   auto (xfce4-terminal, potem xterm) albo none (bez okien, logi w logs/)
 #   SITL_READY_S    ile sekund czekać po pojawieniu się mapy (domyślnie 8)
+#   SWARM_READY_S   ile sekund czekać, gdy wszystkie drony roju już się zgłosiły (domyślnie 20)
 #   SITL_SPEEDUP    przyspieszenie SITL dla misji z waypointami (domyślnie 2; pościg i roje zawsze 1)
 #   TAIL_AFTER_RTL_S  ile sekund nagrywać po RTL (domyślnie 10; lądowania nie nagrywamy)
 #   SWARM_FLIGHT_S  po ilu sekundach przerwać lab 05_a, który lata do Ctrl+C (domyślnie 90)
@@ -49,6 +50,7 @@ ARDUPILOT_VENV="${ARDUPILOT_VENV:-$HOME/venv-ardupilot}"
 LAB_VENV="${LAB_VENV:-$REPO/venv}"
 SITL_TERMINAL="${SITL_TERMINAL:-auto}"
 SITL_READY_S="${SITL_READY_S:-8}"
+SWARM_READY_S="${SWARM_READY_S:-20}"
 FAST="${SITL_SPEEDUP:-2}"
 SWARM_FLIGHT_S="${SWARM_FLIGHT_S:-90}"
 TAIL_AFTER_RTL_S="${TAIL_AFTER_RTL_S:-10}"
@@ -178,6 +180,21 @@ start_sim() {  # $1 = single | swarm3 | swarm8, $2 = speedup
         swarm8) bash "$SWARM_DIR/start_swarm_2.sh" >"$LOG_DIR/swarm.log" 2>&1 ;;
     esac
     wait_for_map
+    hide_terminals
+    case "$1" in
+        swarm3) wait_for_swarm 3 ;;
+        swarm8) wait_for_swarm 8 ;;
+    esac
+}
+
+wait_for_swarm() {  # $1 = liczba dronów; mapa pojawia się z pierwszym dronem, reszta może jeszcze startować
+    if (( $1 > 3 )) && (( $(nproc) < 4 )); then
+        echo "UWAGA: $1 symulatorów na $(nproc) CPU - start będzie wolny. Najlepiej dać VM co najmniej 4 rdzenie."
+    fi
+    if ! "$PY" -m pipeline.presentation_gifs.sitl_ready --count "$1" --timeout 240; then
+        echo "UWAGA: nie wszystkie drony się zgłosiły - lab może nie połączyć się z resztą."
+    fi
+    sleep "$SWARM_READY_S"
     hide_terminals
 }
 

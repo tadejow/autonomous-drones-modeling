@@ -13,7 +13,7 @@ Jeden skrypt zarządzający nagrywa animacje do slajdów „… – nagranie z s
 
 Dla każdego eksperymentu skrypt zatrzymuje poprzedni SITL, startuje świeży (jeden dron z `-w`, czyli czystym EEPROM, albo `start_swarm.sh` / `start_swarm_2.sh` dla roju), czeka na mapę MAVProxy, chowa terminale symulatorów (`xdotool`), nagrywa lab (mapa po lewej, wykres po prawej) i sprząta. Na końcu robi klatki i kompiluje `slides/main_licealisci.tex` (jeśli jest `pdflatex`). Ctrl+C przerywa i zabija symulatory. Gdy GIF nie powstanie, pyta: powtórzyć, pominąć czy skończyć. Logi SITL bez terminala: `pipeline/presentation_gifs/logs/`.
 
-Opcje: `--with-optional` (także `00_start`, `00_serce`), `--arena-sitl` (Misja 9 na `start_arena.sh` + `arena_orchestrator --backend sitl`, hunters → tricksters; okno meczu trzeba zamknąć po walce), `--max-seconds N`, `--yes`, `--no-pdf`. Zmienne: `ARDUPILOT_DIR`, `ARDUPILOT_VENV` (domyślnie `~/venv-ardupilot`), `LAB_VENV` (domyślnie `<repo>/venv`), `SITL_TERMINAL`, `SITL_READY_S`.
+Opcje: `--with-optional` (także `00_start`, `00_serce`), `--arena-sitl` (Misja 9 na `start_arena.sh` + `arena_orchestrator --backend sitl`, hunters → tricksters; okno meczu trzeba zamknąć po walce), `--max-seconds N`, `--yes`, `--no-pdf`. Zmienne: `ARDUPILOT_DIR`, `ARDUPILOT_VENV` (domyślnie `~/venv-ardupilot`), `LAB_VENV` (domyślnie `<repo>/venv`), `SITL_TERMINAL`, `SITL_READY_S`, `SWARM_READY_S` (pauza po zgłoszeniu się wszystkich dronów roju, domyślnie 20 s). Przy rojach skrypt czeka, aż każdy dron wyśle heartbeat (`sitl_ready.py`). Dla roju 8 dronów zalecana VM z co najmniej 4 rdzeniami.
 
 Tempo: nagranie kończy się 10 s po przełączeniu labu w RTL/LAND (lądowanie jest długie i nudne, dron w SITL ląduje sam, a skrypt i tak go zaraz zabija). Misje z waypointami lecą na SITL przyspieszonym x2 (`SITL_SPEEDUP`), pościg i roje w czasie rzeczywistym (ich pętle liczą czas zegarem). Lab `05_a`, który lata do Ctrl+C, dostaje Ctrl+C po 90 s (`SWARM_FLIGHT_S`). Zrzuty ekranu robi osobny wątek, więc nie spowalniają pętli labu.
 
@@ -78,6 +78,7 @@ Ctrl+C w trakcie lotu kończy nagrywanie i zapisuje to, co już jest (dron dalej
 | `catalog.py` | `Slot` (nazwa, tytuł slajdu, lab, potrzebny SITL), `SLOTS`, `find(nazwa)` (przyjmuje też `1` → `01_wiatr`) |
 | `recorder.py` | `Recorder`: podmiana `plt.pause`/`plt.show`/`plt.close`, łapanie klatek (ekran albo bufor wykresu), układ okien, zapis GIF-a z przerzedzeniem do `--max-seconds`; `run_script()` uruchamia lab przez `runpy`; można wołać bezpośrednio `python -m pipeline.presentation_gifs.recorder <lab.py> <out.gif>` |
 | `screen.py` | `work_area()` (`wmctrl -d`), `find_map_title()` (okno „Map” MAVProxy), `place()`, `halves()`, `grab()` (`PIL.ImageGrab`) |
+| `sitl_ready.py` | `wait_all(count, timeout_s)`: czeka na HEARTBEAT na portach 14550, 14560, … (jak w `start_swarm*.sh`); CLI `python -m pipeline.presentation_gifs.sitl_ready --count 8` |
 | `arena.py` | `latest_recording()` (najnowszy `.jsonl` w `drones_battle/matches/**`), `play_kinematic()`, `make_gif()` |
 
 Testowane bez SITL: lab z `DronePlotter` + atrapa okna „Map” na wirtualnym ekranie (Xvfb + openbox + wmctrl) oraz `arena --kinematic`. Z prawdziwym SITL nie było testu w tej sesji.

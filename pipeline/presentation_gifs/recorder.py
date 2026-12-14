@@ -42,6 +42,7 @@ from PIL import Image
 from pipeline.presentation_gifs import screen
 
 LAYOUT_RETRIES_S = (0.5, 2.0, 5.0)  # window managers may still move a window just after mapping it
+CONNECT_TIMEOUT_S = 180  # dronekit default is 30 s; a swarm of 8 SITL instances on a 2-CPU VM needs more
 
 
 class Recorder:
@@ -197,6 +198,8 @@ class Recorder:
 
         @functools.wraps(original_connect)
         def connect(*args, **kwargs):
+            # 8 simulators on a small VM need more than dronekit's default 30 s for wait_ready
+            kwargs.setdefault("timeout", CONNECT_TIMEOUT_S)
             vehicle = original_connect(*args, **kwargs)
             recorder._vehicles.append(vehicle)
             return vehicle
