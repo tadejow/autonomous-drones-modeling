@@ -1,0 +1,13 @@
+# Parametry SITL dla nagrań pokazowych (ładowane po copter.parm przez sitl.py).
+# Tylko nazwy obecne w ArduCopter 4.x; prędkości ustawiają same scenariusze
+# (DO_CHANGE_SPEED), bo nazwy parametrów prędkości zmieniły się w 4.7.
+FS_GCS_ENABLE    0
+BATT_FS_LOW_ACT  0
+BATT_FS_CRT_ACT  0
+SR1_POSITION     10
+SR1_EXTRA1       10
+SR1_EXTRA2       5
+SR1_EXTRA3       2
+SR1_EXT_STAT     2
+SR1_RAW_SENS     1
+SR1_RC_CHAN      0
