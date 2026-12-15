@@ -1,0 +1,163 @@
+\section{Misje autonomiczne}
+
+% ---------------- MISJA 2: SKANOWANIE ----------------
+\begin{frame}{\misja{2}Szukamy zaginionego turysty}
+    \begin{columns}[c]
+        \begin{column}{0.5\textwidth}
+            \small
+            Kamera patrzy pionowo w dół. Jak szeroki pas ziemi widzi?
+            \[ s = 2h\cdot\operatorname{tg}\frac{\alpha}{2} = 2\cdot 20\cdot\operatorname{tg}20{,}6^\circ \approx 15\ \text{m} \]
+            Pasy muszą się stykać -- bez dziur i bez marnowania baterii.
+            \vspace{0.3cm}
+
+            \zlekcji{trygonometria w trójkącie prostokątnym.}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \includegraphics[width=\linewidth]{figures/06_rys1_pas_kamery_a.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{2}Kosimy trawnik z powietrza}
+    \begin{columns}[c]
+        \begin{column}{0.25\textwidth}
+            \small
+            Dron lata „jak kosiarka”: tam i z powrotem, pas obok pasa.
+
+            \vspace{0.3cm}
+            \pytanie{\normalsize Wzdłuż czy w poprzek pola?}
+            \vspace{0.2cm}
+
+            \uncover<2->{Wzdłuż dłuższego boku: 6 przelotów i 5 nawrotów zamiast 7 i 6. Każdy nawrót to stracony czas i bateria.}
+        \end{column}
+        \begin{column}{0.75\textwidth}
+            \includegraphics[width=\linewidth]{figures/06_rys2_kosiarka.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{2}Znajdź błąd!}
+    \begin{columns}[c]
+        \begin{column}{0.32\textwidth}
+            \small
+            Po lewej trasa z naszego pierwszego programu, po prawej poprawiona.
+
+            \vspace{0.3cm}
+            \pytanie{\normalsize Co jest nie tak z lewą trasą?}
+            \vspace{0.2cm}
+
+            \uncover<2->{Program dawał \textbf{1 punkt na pas} zamiast 2 -- dron lata po skosie. Pokrycie spada do \textbf{75\%}: pomarańczowe trójkąty to miejsca, gdzie turysta mógłby leżeć niezauważony.}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \includegraphics[width=\linewidth]{figures/06_rys6_pokrycie.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\jeslijestgif{02_skanowanie}{
+\begin{frame}{\misja{2}Skanowanie -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{02_skanowanie}{Lot „kosiarką” nad polem: pas widziany przez kamerę zamalowuje teren, aż dron znajdzie turystę.}
+    \end{center}
+\end{frame}
+}
+
+% ---------------- MISJA 3: TSP ----------------
+
+\begin{frame}{\misja{3}Kurier: ile jest tras?}
+    \begin{columns}[c]
+        \begin{column}{0.36\textwidth}
+            \small
+            \pytanie{\normalsize Ile tras ma kurier z 20 paczkami?}
+
+            \vspace{0.15cm}
+            \uncover<2->{To słynny \textbf{Problem Komiwojażera} (TSP). Pierwszy adres wybieramy na 20 sposobów, drugi na 19, trzeci na 18\dots
+            \[ \frac{20!}{2} \approx 1{,}2\cdot 10^{18}\ \text{tras} \]
+            (trasa wspak liczy się raz).
+
+            \vspace{0.1cm}
+            Sprawdzając milion tras na sekundę:
+            \begin{itemize}
+                \item 15 paczek -- ok. \textbf{8 dni},
+                \item 20 paczek -- ok. \textbf{38 573 lat}.
+            \end{itemize}}
+            \zlekcji{kombinatoryka, silnia $n!$}
+        \end{column}
+        \begin{column}{0.64\textwidth}
+            \includegraphics[width=\linewidth]{figures/07_rys1_liczba_tras.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{3}Jak znaleźć dobrą trasę w ułamku sekundy?}
+    \begin{center}
+        \includegraphics[width=\linewidth]{figures/07_rys3_porownanie_tras.png}
+    \end{center}
+    \small
+    Sprytny skrót: \textbf{„leć do najbliższego”} nieodwiedzonego punktu. Liczy się w mgnieniu oka, ale tu dał trasę o \textbf{27\% dłuższą} od najlepszej (lewo).
+    Poprawka \textbf{2-opt}: gdy dwa odcinki trasy się krzyżują, odwróć kawałek między nimi. Skrzyżowanie znika, trasa się skraca -- tu aż do optimum. Tak działają prawdziwe systemy logistyczne.
+\end{frame}
+
+\jeslijestgif{03_tsp}{
+\begin{frame}{\misja{3}Kurier -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{03_tsp}{Najpierw trasa „najbliższy sąsiad”, potem 2-opt (krócej o kilkadziesiąt procent); dron rozwozi paczki po krótszej trasie.}
+    \end{center}
+\end{frame}
+}
+
+% ---------------- MISJA 4: POLIGON ----------------
+\begin{frame}{\misja{4}Teren o dziwnym kształcie: jak powstaje trasa?}
+    \footnotesize
+    \begin{enumerate}
+        \item Kładziemy na mapę poziome linie co \textbf{15 m} (tyle, ile widzi kamera) -- niebieskie kropkowane linie na rysunku a).
+        \item Na każdej linii liczymy 2 punkty: gdzie \textbf{wchodzi w pole} i gdzie \textbf{z niego wychodzi} (czerwone kropki). Pomaga Tales: jeśli linia leży w połowie wysokości boku, to przecina go też w połowie jego szerokości.
+        \item Dron leci wzdłuż linii od kropki do kropki, przeskakuje 15 m wyżej i wraca w drugą stronę: ``wąż'' z rysunku b).
+    \end{enumerate}
+    \vspace{-0.2cm}
+    \begin{center}
+        \includegraphics[height=0.5\textheight]{figures/08_rys1_zamiatanie.png}
+    \end{center}
+    \vspace{-0.35cm}
+    \zlekcji{trójkąty podobne, twierdzenie Talesa.}
+\end{frame}
+
+\begin{frame}{\misja{4}Ile zyskujemy?}
+    \begin{center}
+        \includegraphics[height=0.62\textheight]{figures/08_rys_wielokat_vs_kwadrat.png}
+    \end{center}
+    \vspace{-0.3cm}
+    \small
+    Ten sam teren, pasy co 15 m. Zamiast kosić cały prostokąt opisany na polu, dron przycina każdy pas do granic. Trasa jest krótsza o \textbf{227 m (13\%)}, bo dron nie lata nad \textbf{3000 m\textsuperscript{2}} poza polem. Im mniej pole przypomina prostokąt, tym większy zysk: dla trójkąta prawie \textbf{połowa} trasy.
+\end{frame}
+
+\begin{frame}{\misja{4}Pułapka: teren w kształcie litery U}
+    \begin{columns}[c]
+        \begin{column}{0.45\textwidth}
+            \small
+            Pole ma wycięcie w środku, np. staw albo budynek, nad którym nie trzeba latać.
+
+            \vspace{0.2cm}
+            \pytanie{\normalsize Co zrobi dron nad „dziurą” w środku?}
+            \vspace{0.2cm}
+
+            \uncover<2->{W górnej części każda linia przecina brzeg pola \textbf{4 razy}: wchodzi, wychodzi przy wycięciu, znowu wchodzi i wychodzi. Nasz program pamięta tylko \textbf{pierwszą i ostatnią} kropkę, więc leci prosto i \textbf{przelatuje nad wycięciem} (czerwone odcinki): traci czas i baterię.
+
+            \vspace{0.2cm}
+            Poprawka: pociąć U na 3 prostokąty i każdy „skosić” osobno.}
+        \end{column}
+        \begin{column}{0.55\textwidth}
+            \begin{center}
+            \includegraphics[height=0.78\textheight]{figures/08_rys4_wklesly.png}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\jeslijestgif{04_poligon}{
+\begin{frame}{\misja{4}Wielokąt -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{04_poligon}{Linie zamiatania przecinają brzegi sześciokąta (punkty z twierdzenia Talesa); dron pokrywa pole bez lotu nad prostokątem opisanym.}
+    \end{center}
+\end{frame}
+}

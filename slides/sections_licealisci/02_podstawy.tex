@@ -1,0 +1,75 @@
+\section{Podstawy ruchu}
+
+\begin{frame}{Pierwszy lot -- na żywo z symulatora}
+    \begin{columns}[c]
+        \begin{column}{0.32\textwidth}
+            \small
+            Program mówi tylko: \textit{„wystartuj na 10 m, potem leć 10 m na północ”}.
+
+            \vspace{0.3cm}
+            Resztę -- obroty silników, utrzymanie poziomu, hamowanie -- liczy autopilot ArduPilot.
+
+            \vspace{0.3cm}
+            {\footnotesize\texttt{labs/01\_podstawy\_ruchu/}\\\texttt{01\_start.py}, \texttt{02\_trajectory.py}}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \gifslot[0.7\textheight]{00_start}{Start, kwadrat 40 m na wysokości 10 m i lądowanie (scenariusz m00\_start). Opcjonalnie.}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Trajektorie - krzywe parametryczne}
+    Do płynnego lotu, np. nagrywania kamerą obiektu w centrum, drony poruszają się po okręgach lub innych kształtach. Do ich opisania używamy równań krzywych.
+    
+    \vspace{0.3cm}
+    \textbf{Przykład - Lot po krzywej w kształcie serca:}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \small
+            Używamy równań parametrycznych (zmienna $t$ od $0$ do $2\pi$):
+            \begin{align*}
+                x(t) &= 16 \sin^3(t) \\
+                y(t) &= 13 \cos(t) - 5 \cos(2t) \\
+                     &\quad - 2 \cos(3t) - \cos(4t)
+            \end{align*}
+            Komputer pokładowy dzieli tę krzywą na mniejsze odcinki i wysyła je jako kolejne współrzędne (waypointy) w formacie geograficznym (LAT/LON).
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{center}
+            \begin{tikzpicture}[scale=0.15]
+                \draw[gray!30, thin, step=5] (-20,-20) grid (20,15);
+                \draw[->] (-20,0) -- (20,0) node[right]{$x$};
+                \draw[->] (0,-20) -- (0,15) node[above]{$y$};
+                
+                \draw[thick, red, domain=0:2*pi, samples=100, variable=\t] 
+                    plot ({16*sin(\t r)^3}, {13*cos(\t r) - 5*cos(2*\t r) - 2*cos(3*\t r) - cos(4*\t r)});
+                
+                % punkt krzywej dla t = pi/2: x = 16, y = 0 + 5 - 0 - 1 = 4
+                \fill[blue] (16, 4) circle (0.7);
+                \node[blue, font=\tiny, right] at (16.6, 4) {Dron};
+            \end{tikzpicture}
+            \end{center}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Dron rysuje serce}
+    \begin{columns}[c]
+        \begin{column}{0.32\textwidth}
+            \small
+            Te same wzory, wysłane do drona jako 20 waypointów.
+
+            \vspace{0.3cm}
+            \pytanie{\normalsize Jaki kształt chcielibyście zobaczyć?}
+
+            \vspace{0.2cm}
+            {\footnotesize Okrąg: $x=r\cos t,\ y=r\sin t$. Ósemka: $x=\sin t,\ y=\sin t\cos t$.}
+
+            \vspace{0.2cm}
+            {\footnotesize\texttt{labs/02\_fizyka\_i\_matematyka/}\\\texttt{03\_parametric\_shapes.py}}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \gifslot[0.7\textheight]{00_serce}{Lot po krzywej parametrycznej w kształcie serca (scenariusz m00\_heart). Opcjonalnie.}
+        \end{column}
+    \end{columns}
+\end{frame}

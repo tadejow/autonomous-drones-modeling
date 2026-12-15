@@ -10,6 +10,7 @@ Katalog `pipeline` to pakiet Pythona z modułami do symulacji, sterowania i wizu
 | `missions` | gotowe misje (serce, wiatr, poszukiwania z TSP) | [`missions/README.md`](missions/README.md) |
 | `swarm` | model roju Cuckera–Smale'a | [`swarm/README.md`](swarm/README.md) |
 | `visualization` | `DronePlotter`: wykres 3D lotu na żywo | [`visualization/README.md`](visualization/README.md) |
+| `presentation_gifs` | nagrywanie GIF-ów z labów (mapa SITL + wykres) do slajdów dla licealistów | [`presentation_gifs/README.md`](presentation_gifs/README.md) |
 | `__init__.py` | znacznik pakietu | – |
 
 ---

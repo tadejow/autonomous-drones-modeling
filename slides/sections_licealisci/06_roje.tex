@@ -1,0 +1,97 @@
+\section{Roje dronów}
+
+% ---------------- MISJA 7: CUCKER-SMALE ----------------
+
+\begin{frame}{\misja{7}Trzy proste reguły}
+    \begin{center}
+        \includegraphics[width=\linewidth]{figures/11_rys1_reguly.png}
+    \end{center}
+    \small
+    Rój zamiast jednego dużego drona. Każdy dron patrzy tylko na sąsiadów i liczy trzy wektory (\textbf{model Cuckera-Smale'a}). Nikt nie dowodzi całym stadem -- a mimo to stado leci razem.
+
+    \vspace{0.2cm}
+    \pytanie{\normalsize Gdzie w przyrodzie to widzieliście?}
+\end{frame}
+
+\begin{frame}{\misja{7}Przyciąganie kontra odpychanie}
+    \begin{columns}[c]
+        \begin{column}{0.38\textwidth}
+            \small
+            \begin{itemize}
+                \item \textcolor{green!50!black}{\textbf{Kohezja}} rośnie z odległością: $K\cdot r$ (jak gumka).
+                \item \textcolor{red!70!black}{\textbf{Odpychanie}} maleje szybko: $R/r^2$ (jak magnesy).
+            \end{itemize}
+            Dron zatrzymuje się tam, gdzie siły są równe:
+            \[ K\,r = \frac{R}{r^2} \ \Rightarrow\ r = \sqrt[3]{R/K} \approx 4{,}9\ \text{m} \]
+            Przecięcie dwóch wykresów to bezpieczna odległość w stadzie.
+            \vspace{0.2cm}
+
+            \zlekcji{funkcja liniowa i $1/x^2$, graficzne rozwiązywanie równań, pierwiastek 3. stopnia.}
+        \end{column}
+        \begin{column}{0.62\textwidth}
+            \includegraphics[width=\linewidth]{figures/11_rys3_sily.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{7}Refleks ma znaczenie}
+    \begin{center}
+        \includegraphics[width=\linewidth]{figures/11_rys5_odleglosci.png}
+    \end{center}
+    \small Ten sam algorytm, ale autopilot reaguje z opóźnieniem 0,5 s (prawo). Drony zaczynają się kołysać i podchodzą bliżej siebie -- tak jak ludzie w korku, którzy hamują za późno.
+\end{frame}
+
+\jeslijestgif{07_cucker_smale}{
+\begin{frame}{\misja{7}Rój -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{07_cucker_smale}{Po chwili chaosu drony dopasowują prędkości do lidera lecącego po ósemce (model Cuckera-Smale'a).}
+    \end{center}
+\end{frame}
+}
+
+% ---------------- MISJA 8: ROZDZIELENIE ROJU ----------------
+
+\begin{frame}{\misja{8}Dwa stada, jedna misja}
+    \begin{columns}[c]
+        \begin{column}{0.4\textwidth}
+            \small
+            8 dronów: \textbf{2 liderów} i po 3 skrzydłowych.
+            \begin{enumerate}
+                \item Startują razem i lecą wspólnie.
+                \item Liderzy rozchodzą się w dwie strony -- każdy zabiera „swoje” drony.
+                \item Na koniec każdy dron wraca dokładnie na swoje miejsce startu (RTL).
+            \end{enumerate}
+            \vspace{0.2cm}
+            Przez cały lot monitor pilnuje, by żadne dwa drony nie zbliżyły się na mniej niż \textbf{5 m}.
+        \end{column}
+        \begin{column}{0.6\textwidth}
+            \includegraphics[width=\linewidth]{figures/12_rys2_misja.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{\misja{8}Strefa kolizji}
+    \begin{columns}[c]
+        \begin{column}{0.36\textwidth}
+            \small
+            Każda linia to odległość jednej pary dronów. Czerwona przerywana -- 5 m, granica bezpieczeństwa.
+
+            \vspace{0.3cm}
+            \pytanie{\normalsize Ile par trzeba pilnować przy 8 dronach?}
+            \vspace{0.2cm}
+
+            \uncover<2->{$\binom{8}{2} = \dfrac{8\cdot 7}{2} = \mathbf{28}$ par. Przy 100 dronach już \textbf{4950}.}
+        \end{column}
+        \begin{column}{0.64\textwidth}
+            \includegraphics[width=\linewidth]{figures/12_rys4_monitor.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\jeslijestgif{08_rozdzielenie_roju}{
+\begin{frame}{\misja{8}Rozdzielenie roju -- nagranie z symulatora}
+    \begin{center}
+        \gifslot[0.72\textheight]{08_rozdzielenie_roju}{Rój 8 dronów z dwoma liderami rozdziela się na dwie grupy i znów łączy.}
+    \end{center}
+\end{frame}
+}
