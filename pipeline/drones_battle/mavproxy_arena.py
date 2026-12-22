@@ -13,7 +13,7 @@
 
 * The standard map draws every vehicle as the same red icon. Once loaded,
   this module hides those (map settings ``showahrspos``/``showgpspos``) and
-  draws its own: attackers red, defenders blue (as in the 3D views), labelled
+  draws its own: attackers orange, defenders green (as in the 3D views), labelled
   with the SysID. If the module cannot load, the standard icons stay.
 * It is a multi-vehicle module: MAVProxy passes other modules only the
   packets of its current target vehicle.
@@ -32,7 +32,7 @@
   ``EXPLOSION_FLASH_S`` the explosion shrinks to a dim marker for the rest of
   the match.
 
-Team colours come from ``ARENA_MAP_TEAMS`` (``"1:red,2:red,4:blue"``), set by
+Team colours come from ``ARENA_MAP_TEAMS`` (``"1:orange,2:orange,4:green"``), set by
 ``start_arena.sh`` from the arena layout. The module runs inside MAVProxy's own
 Python, so it imports nothing from the arena; only the standard library and
 numpy (a MAVProxy dependency).

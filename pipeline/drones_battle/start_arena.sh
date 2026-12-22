@@ -167,11 +167,11 @@ done < <(echo "$SLOTS")
 if [[ "${ARENA_NO_MAP:-0}" != "1" ]]; then
     echo "Waiting for the simulators before opening the map..."
     sleep "${ARENA_MAP_DELAY:-15}"
-    # mavproxy_arena.py (a MAVProxy module from this repository) draws attackers red and
-    # defenders blue and fits the view to the drones (it hides the standard icons itself,
+    # mavproxy_arena.py (a MAVProxy module from this repository) draws attackers orange and
+    # defenders green and fits the view to the drones (it hides the standard icons itself,
     # so if it fails to load the map still shows the drones).
     map_teams="$(echo "$SLOTS" |
-        awk '{ printf "%s%s:%s", (NR > 1 ? "," : ""), $2, ($9 == "attackers" ? "red" : "blue") }')"
+        awk '{ printf "%s%s:%s", (NR > 1 ? "," : ""), $2, ($9 == "attackers" ? "orange" : "green") }')"
     # The module opens the map itself (with a longer start-up limit than MAVProxy's 5 s).
     # No extra "module load map": MAVProxy would open a second map window ("Map2").
     map_cmds="module load pipeline.drones_battle.mavproxy_arena"

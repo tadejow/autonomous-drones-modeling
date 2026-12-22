@@ -42,20 +42,21 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
+from pipeline.drones_battle import palette  # noqa: E402
 from pipeline.drones_battle.core.config import ArenaConfig, load_config  # noqa: E402
 from pipeline.math.geodesy import ned_to_enu  # noqa: E402
 
-TEAM_COLORS = {"attackers": "#d62728", "defenders": "#1f77b4"}
+TEAM_COLORS = palette.TEAM_COLORS
 TEAM_LABELS = {"attackers": "Attackers", "defenders": "Defenders"}
-WALL_COLOR = (0.96, 0.97, 0.98, 1.0)
-GROUND_COLOR = (0.88, 0.93, 0.86, 1.0)
+WALL_COLOR = palette.SKY
+GROUND_COLOR = palette.GROUND
 GRID_COLOR = (0.55, 0.55, 0.55, 0.35)
 TITLE_BAR_PX = 32
 DELAY_SMOOTHING = 0.2
 
 matplotlib.rcParams["figure.raise_window"] = False  # do not pull the window to the front on every update
 LAYOUT_RETRIES_S = (0.0, 1.0, 3.0)
-DEAD_COLOR = "#8c8c8c"
+DEAD_COLOR = palette.DEAD
 LABEL_OFFSET_M = 2.5  # drone number drawn this far above (3D) or north of (map) the marker
 
 
@@ -265,13 +266,13 @@ class ArenaVisualizer:
 
     def _static_scene(self, ax: Any) -> None:
         tx, ty, tz = self.target_enu
-        ax.plot([tx], [ty], [tz], marker="*", color="gold", markersize=22, markeredgecolor="black", linestyle="")
-        ax.plot([tx, tx], [ty, ty], [0.0, tz], color="goldenrod", linewidth=1, linestyle=":")
-        ax.plot_wireframe(*_sphere(self.target_enu, self.config.game.target_radius_m), color="gold", alpha=0.35,
+        ax.plot([tx], [ty], [tz], marker="*", color=palette.TARGET, markersize=22, markeredgecolor="black", linestyle="")
+        ax.plot([tx, tx], [ty, ty], [0.0, tz], color=palette.BROWN, linewidth=1, linestyle=":")
+        ax.plot_wireframe(*_sphere(self.target_enu, self.config.game.target_radius_m), color=palette.TARGET, alpha=0.35,
                           linewidth=0.6)
         exclusion = self.config.game.defender_exclusion_radius_m
         if exclusion > 0:
-            ax.plot_wireframe(*_sphere(self.target_enu, exclusion), color="blue", alpha=0.08, linewidth=0.5)
+            ax.plot_wireframe(*_sphere(self.target_enu, exclusion), color=palette.DEFENDERS, alpha=0.08, linewidth=0.5)
 
     def _setup_top(self, ax: Any) -> None:
         (x0, x1), (y0, y1), _ = self._limits()
@@ -283,11 +284,11 @@ class ArenaVisualizer:
         ax.set_ylabel("North (m)")
         ax.grid(True, alpha=0.3)
         tx, ty, _ = self.target_enu
-        ax.plot([tx], [ty], marker="*", color="gold", markersize=18, markeredgecolor="black")
-        ax.add_patch(plt.Circle((tx, ty), self.config.game.target_radius_m, color="gold", alpha=0.3))
+        ax.plot([tx], [ty], marker="*", color=palette.TARGET, markersize=18, markeredgecolor="black")
+        ax.add_patch(plt.Circle((tx, ty), self.config.game.target_radius_m, color=palette.TARGET, alpha=0.3))
         exclusion = self.config.game.defender_exclusion_radius_m
         if exclusion > 0:
-            ax.add_patch(plt.Circle((tx, ty), exclusion, color="blue", fill=False, alpha=0.3, linestyle="--"))
+            ax.add_patch(plt.Circle((tx, ty), exclusion, color=palette.DEFENDERS, fill=False, alpha=0.3, linestyle="--"))
 
     def _add_legend(self) -> None:
         """Static legend (team colours and symbols); drawn once into the cached background."""
@@ -299,7 +300,7 @@ class ArenaVisualizer:
         handles += [
             Line2D([], [], marker="X", color=DEAD_COLOR, linestyle="", markersize=8, label="Shot down"),
             Line2D([], [], marker="x", color="black", linestyle="", markersize=8, mew=2, label="Collision"),
-            Line2D([], [], marker="*", color="gold", markeredgecolor="black", linestyle="", markersize=12,
+            Line2D([], [], marker="*", color=palette.TARGET, markeredgecolor="black", linestyle="", markersize=12,
                    label="Target"),
         ]
         self.fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.0), ncol=len(handles),

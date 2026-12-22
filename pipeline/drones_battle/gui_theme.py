@@ -1,7 +1,8 @@
 """Look of the arena GUI: one restrained ttk theme shared by all windows.
 
-Flat surfaces, one accent colour for the main actions and the team colours
-of the 3D view (red attackers, blue defenders). Everything is plain ttk on top
+Warm paper, brown ink and a brown accent for the main actions, mustard yellow
+for highlights, the team colours of the 3D view (terracotta attackers, olive
+defenders); colours come from ``palette.py``. Everything is plain ttk on top
 of the built-in ``clam`` theme, so it looks the same on Windows and Linux and
 needs no extra packages.
 """
@@ -13,26 +14,29 @@ import tkinter.font as tkfont
 from tkinter import ttk
 from typing import Any
 
-WINDOW = "#f2f2f0"
-SURFACE = "#ffffff"
-BORDER = "#d6d6d2"
-BORDER_STRONG = "#b9bbb8"
-TEXT = "#1e2124"
-MUTED = "#6a6e74"
-FAINT = "#9a9ea4"
-ACCENT = "#2b4f74"
-ACCENT_HOVER = "#1f3d5c"
-ACCENT_DISABLED = "#a7b4c1"
-SELECTION = "#dfe6ee"
-STRIPE = "#f8f8f7"
-OK = "#2f7d3a"
-WARN = "#9a6200"
-ERROR = "#b3261e"
-# Same as TEAM_COLORS in arena_visualizer.py (not imported: that module loads matplotlib).
-ATTACKERS = "#d62728"
-DEFENDERS = "#1f77b4"
+from pipeline.drones_battle import palette
+
+WINDOW = palette.PAPER
+SURFACE = palette.CARD
+BORDER = palette.RULE
+BORDER_STRONG = palette.RULE_STRONG
+TEXT = palette.INK
+MUTED = palette.MUTED
+FAINT = palette.FAINT
+ACCENT = palette.BROWN
+ACCENT_HOVER = palette.BROWN_DARK
+ACCENT_DISABLED = palette.BROWN_SOFT
+HIGHLIGHT = palette.YELLOW
+SELECTION = palette.YELLOW_SOFT
+STRIPE = palette.STRIPE
+OK = palette.OK
+WARN = palette.WARN
+ERROR = palette.ERROR
+ATTACKERS = palette.ATTACKERS
+DEFENDERS = palette.DEFENDERS
 
 FONT_CANDIDATES = ("Segoe UI", "Inter", "Cantarell", "Noto Sans", "Ubuntu", "DejaVu Sans", "Helvetica")
+SERIF_CANDIDATES = ("Georgia", "Cambria", "Palatino Linotype", "Book Antiqua", "DejaVu Serif", "Times New Roman")
 MONO_CANDIDATES = ("Cascadia Mono", "Consolas", "JetBrains Mono", "DejaVu Sans Mono", "Menlo", "Courier New")
 
 
@@ -47,6 +51,7 @@ def _first_family(candidates: tuple[str, ...], fallback: str) -> str:
 def apply_theme(root: tk.Tk) -> dict[str, Any]:
     """Configures fonts and ttk styles; returns the fonts for widgets that are not ttk."""
     family = _first_family(FONT_CANDIDATES, tkfont.nametofont("TkDefaultFont").actual("family"))
+    serif = _first_family(SERIF_CANDIDATES, family)
     mono = _first_family(MONO_CANDIDATES, tkfont.nametofont("TkFixedFont").actual("family"))
     for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
         tkfont.nametofont(name).configure(family=family, size=10)
@@ -55,7 +60,9 @@ def apply_theme(root: tk.Tk) -> dict[str, Any]:
         "small": (family, 9),
         "bold": (family, 10, "bold"),
         "section": (family, 10, "bold"),
-        "title": (family, 15),
+        "title": (serif, 20),
+        "heading": (serif, 13),
+        "panel": (serif, 12),
         "mono": (mono, 9),
     }
     root.configure(background=WINDOW)
@@ -76,11 +83,14 @@ def apply_theme(root: tk.Tk) -> dict[str, Any]:
     style.configure("Panel.TFrame", background=SURFACE)
     style.configure("TLabel", background=WINDOW)
     style.configure("Muted.TLabel", foreground=MUTED)
-    style.configure("Title.TLabel", font=fonts["title"])
+    style.configure("Title.TLabel", font=fonts["title"], foreground=ACCENT_HOVER)
+    style.configure("Heading.TLabel", font=fonts["heading"], foreground=ACCENT_HOVER)
+    style.configure("Rule.TFrame", background=HIGHLIGHT)
+    style.configure("Hairline.TFrame", background=BORDER)
     for prefix in ("Panel.",):
         style.configure(prefix + "TLabel", background=SURFACE)
         style.configure(prefix + "Muted.TLabel", background=SURFACE, foreground=MUTED, font=fonts["small"])
-        style.configure(prefix + "Section.TLabel", background=SURFACE, font=fonts["section"])
+        style.configure(prefix + "Section.TLabel", background=SURFACE, font=fonts["panel"], foreground=ACCENT_HOVER)
         style.configure(prefix + "Value.TLabel", background=SURFACE, font=fonts["bold"])
         style.configure(prefix + "TRadiobutton", background=SURFACE, indicatorbackground=SURFACE,
                         indicatorforeground=ACCENT, indicatormargin=(0, 0, 6, 0), padding=(0, 2))
