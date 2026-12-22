@@ -35,11 +35,12 @@ def test_theme_uses_the_team_colours_of_the_3d_view() -> None:
 def test_settings_reach_the_config(app) -> None:
     app.wind_speed_var.set(4.5)
     app.wind_dir_var.set(370)
-    app.topdown_var.set(True)
+    app.view_var.set(arena_gui.VIEW_OPTIONS[2][0])
     config = app._config()
     assert config.sitl.wind_speed_mps == 4.5
     assert config.sitl.wind_direction_deg == 10.0
     assert config.visualization.topdown is True
+    assert config.visualization.style == "classic"
     assert config.sandbox.isolation == "process"
     app.format_var.set("5v5")
     app._format_changed()

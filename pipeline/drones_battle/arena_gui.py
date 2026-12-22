@@ -56,6 +56,12 @@ TEMPO_OPTIONS = {
     "4×": (True, False, 4.0),
     "bez wizualizacji (najszybciej)": (False, True, 1.0),
 }
+# (label, [visualization] style, topdown)
+VIEW_OPTIONS = (
+    ("transmisja ze zbliżeniami", "broadcast", False),
+    ("dwie kamery", "classic", False),
+    ("dwie kamery i mapa z góry", "classic", True),
+)
 AUTO_PROBE_PERIOD_MS = 5000
 AUTO_PROBE_ATTEMPTS = 30  # about 2.5 min: six simulators plus the map need up to a minute to start
 SITL_SUPPORTED = sys.platform != "win32"
@@ -81,7 +87,7 @@ class ArenaApp:
         self.format_var = tk.StringVar(value="3v3")
         self.backend_var = tk.StringVar(value="kinematic")
         self.tempo_var = tk.StringVar(value=next(iter(TEMPO_OPTIONS)))
-        self.topdown_var = tk.BooleanVar(value=False)
+        self.view_var = tk.StringVar(value=VIEW_OPTIONS[0][0])
         self.rounds_var = tk.IntVar(value=1)
         self.hold_var = tk.IntVar(value=3)
         self.wind_speed_var = tk.DoubleVar(value=0.0)
@@ -95,7 +101,7 @@ class ArenaApp:
         self.ports_var = tk.StringVar()
 
         root.title("Arena – walki dronów")
-        root.geometry("1240x840")
+        root.geometry("1240x930")
         root.minsize(1040, 700)
         root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.fonts = theme.apply_theme(root)
@@ -108,11 +114,15 @@ class ArenaApp:
 
     # ------------------------------------------------------------------ layout
     def _build(self) -> None:
-        header = ttk.Frame(self.root, padding=(16, 12, 16, 4))
+        header = ttk.Frame(self.root, padding=(16, 14, 16, 6))
         header.pack(fill="x")
-        ttk.Label(header, text="Arena", style="Title.TLabel").pack(side="left")
-        ttk.Label(header, text="walki dronów  ·  model kinematyczny lub ArduPilot SITL", style="Muted.TLabel").pack(
-            side="left", padx=(10, 0), pady=(6, 0))
+        ttk.Label(header, text="Arena Dronów", style="Title.TLabel").pack(side="left")
+        ttk.Label(header, text="pojedynki strategii  ·  model kinematyczny lub ArduPilot SITL",
+                  style="Muted.TLabel").pack(side="left", padx=(14, 0), pady=(9, 0))
+        rule = ttk.Frame(self.root, padding=(16, 0, 16, 10))
+        rule.pack(fill="x")
+        ttk.Frame(rule, style="Rule.TFrame", height=2, width=64).pack(side="left")
+        ttk.Frame(rule, style="Hairline.TFrame", height=1).pack(side="left", fill="x", expand=True, pady=(1, 0))
 
         folder = ttk.Frame(self.root, padding=(16, 2, 16, 8))
         folder.pack(fill="x")
@@ -228,8 +238,9 @@ class ArenaApp:
         self.tempo_box = ttk.Combobox(grid, textvariable=self.tempo_var, values=list(TEMPO_OPTIONS),
                                       state="readonly", width=24)
         self.tempo_box.grid(row=2, column=1, columnspan=2, sticky="w", pady=3)
-        ttk.Checkbutton(grid, text="mapa z góry", variable=self.topdown_var,
-                        style="Panel.TCheckbutton").grid(row=2, column=3, sticky="w", padx=(12, 0))
+        row_label(3, "Widok")
+        ttk.Combobox(grid, textvariable=self.view_var, values=[label for label, _, _ in VIEW_OPTIONS],
+                     state="readonly", width=24).grid(row=3, column=1, columnspan=2, sticky="w", pady=3)
 
     def _build_sitl(self, parent: ttk.Frame) -> None:
         box = theme.panel(parent, "ArduPilot SITL")
@@ -310,7 +321,9 @@ class ArenaApp:
         config = load_config()
         self.wind_speed_var.set(config.sitl.wind_speed_mps)
         self.wind_dir_var.set(int(config.sitl.wind_direction_deg))
-        self.topdown_var.set(config.visualization.topdown)
+        viz = config.visualization
+        self.view_var.set(next(label for label, style, topdown in VIEW_OPTIONS
+                               if style == viz.style and (style == "broadcast" or topdown == viz.topdown)))
         self._format_changed()
 
     # ------------------------------------------------------------------ team list
@@ -454,8 +467,12 @@ class ArenaApp:
         return self._base_config().with_overrides(
             sandbox={"isolation": "process"},
             sitl={"wind_speed_mps": wind_speed, "wind_direction_deg": wind_dir},
-            visualization={"topdown": bool(self.topdown_var.get())},
+            visualization=self._view_settings(),
         )
+
+    def _view_settings(self) -> dict[str, Any]:
+        _, style, topdown = next(o for o in VIEW_OPTIONS if o[0] == self.view_var.get())
+        return {"style": style, "topdown": topdown}
 
     def _format_changed(self) -> None:
         config = self._base_config()
