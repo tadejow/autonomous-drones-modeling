@@ -15,6 +15,7 @@ Zasady gry, bezpieczeństwo, uruchamianie kodu studentów i zapis meczów. Nie z
 | `match_analysis.py` | analiza nagrania: bliskie mijanki, wysokości, telemetria |
 | `map_events.py` | UDP do mapy MAVProxy: start meczu, zestrzelenia |
 | `sitl_probe.py` | sprawdzenie przed meczem, które drony SITL odpowiadają (HEARTBEAT, SysID, tryb) |
+| `director.py` | „reżyser” widoku transmisji: kiedy i na co zrobić zbliżenie, podpisy momentów meczu |
 | `clock.py` | pętla o stałej częstotliwości ze statystyką jittera |
 | `types.py` | wspólne typy danych |
 | `compat.py` | łatka dla DroneKit 2.9.2 na Pythonie ≥ 3.10 (`collections.MutableMapping`) |
@@ -24,9 +25,9 @@ Zasady gry, bezpieczeństwo, uruchamianie kodu studentów i zapis meczów. Nie z
 | Nazwa | Opis |
 |---|---|
 | `ArenaSection` | geometria pola walki; `origin()` – baza obrońców jako początek NED |
-| `GameSection` | zasady meczu; `dt()` – krok pętli, `target_ned()` – położenie celu |
+| `GameSection` | zasady meczu (w tym `history_ticks`: ile poprzednich kroków dostają strategie w `game["history"]`); `dt()` – krok pętli, `target_ned()` – położenie celu |
 | `SafetySection` | limity komend; `max_speed_for(team)` – prędkość maksymalna drużyny |
-| `SandboxSection`, `SitlSection`, `KinematicSection`, `VisualizationSection` | ustawienia piaskownicy, połączeń SITL, modelu kinematycznego i okna 3D |
+| `SandboxSection`, `SitlSection`, `KinematicSection`, `VisualizationSection` | ustawienia piaskownicy, połączeń SITL, modelu kinematycznego i okna 3D (`style`: `broadcast` = transmisja, `classic` = dwie kamery) |
 | `ArenaConfig` | całość; `team_of(drone_id)`, `all_ids()`, `with_overrides(...)` (kopia ze zmianami), `as_dict()` |
 | `load_config(path)` | wczytuje TOML na wartości domyślne |
 | `_apply(config, raw)`, `_load_toml(path)` | pomocnicze: nałożenie słownika, odczyt TOML |
@@ -88,6 +89,7 @@ Zasady gry, bezpieczeństwo, uruchamianie kodu studentów i zapis meczów. Nie z
 | `example_teams()` | drużyny przykładowe z `teams/` |
 | `read_team_info(folder)` | `(nazwa, autorzy)` z `team.toml` |
 | `discover_submissions(root)` | wszystkie podkatalogi oprócz `_*` i `.*` |
+| `team_from_folder(folder)` | `TeamEntry` z jednego katalogu drużyny (używane też przez `tournament --vs-bots`) |
 | `extract_zips(root)` | rozpakowuje `<indeks>.zip` (z ochroną przed path traversal) |
 | `check_submission(entry, timeout_s)` | walidacja w osobnym procesie (`_check_worker`) |
 | `main(argv)` | CLI: `python -m pipeline.drones_battle.core.submissions` |
@@ -131,3 +133,16 @@ Zasady gry, bezpieczeństwo, uruchamianie kodu studentów i zapis meczów. Nie z
 | `DroneState`, `RawState` | `types.py` | stan drona widziany przez studenta / zwracany przez backend |
 | `EventKind`, `GameEvent`, `MatchResult` | `types.py` | zdarzenia i wynik; `as_dict()`, `describe()` |
 | `to_vec3(array)` | `types.py` | tablica → krotka (N, E, D) |
+
+## `director.py`
+
+Czysta logika, bez rysowania (testy: `tests/test_director.py`). Dostaje klatki 10 razy na sekundę, tak samo na żywo, w powtórkach i na SITL.
+
+| Nazwa | Opis |
+|---|---|
+| `Director(target, bounds, team_of)` | `update(time_s, drones)` zwraca `Shot` (środek i promień kadru, zbliżenie lub plan ogólny, podpis); `moments` – lista momentów meczu; `reset()` |
+| `Shot`, `Highlight` | kadr jednej klatki i trwające zbliżenie |
+| `KILL`, `TARGET`, `DUEL`, `MANOEUVRE`, `PRIORITY`, `HOLD_S`, `CLOSE_UP_RADIUS_M` | rodzaje momentów (strącenie > atakujący blisko celu > pojedynek > ostry manewr), czas trzymania i promień zbliżenia |
+| `DUEL_RANGE_M`, `TARGET_RANGE_M`, `ACCEL_THRESHOLD`, `START_GRACE_S`, `COOLDOWN_S`, `SMOOTHING_S` | progi: pojedynek < 9 m, cel < 22 m, manewr > 4,5 m/s² (wygładzone, bez pierwszych 2 s), płynny ruch kamery |
+| `Director._candidates`, `_track_motion`, `_wide`, `_make` | wykrywanie momentów, przyspieszenia, plan ogólny (wszystkie drony w powietrzu i cel) |
+| `_fallen_caption`, `_turning`, `_name`, `_pos`, `_dist`, `_mean` | pomocnicze (podpisy po polsku, zwrot czy zmiana prędkości) |

@@ -5,7 +5,7 @@ pip install -r requirements-dev.txt          # pytest (raz)
 python -m pytest pipeline/drones_battle/tests # z katalogu głównego repozytorium
 ```
 
-Testy nie wymagają SITL ani okien (DroneKit i MAVProxy są zastępowane atrapami; `test_sitl_probe.py` wysyła prawdziwe ramki MAVLink przez lokalny UDP). Stan na 2026-12-08: 86 testów, ok. 15 s (testy GUI są pomijane, gdy Tk nie może otworzyć okna).
+Testy nie wymagają SITL ani okien (DroneKit i MAVProxy są zastępowane atrapami; `test_sitl_probe.py` wysyła prawdziwe ramki MAVLink przez lokalny UDP). Stan na 2026-12-22: 94 testy, ok. 20 s (testy GUI są pomijane, gdy Tk nie może otworzyć okna).
 
 | Plik | Co sprawdza | Testy i funkcje pomocnicze |
 |---|---|---|
@@ -20,6 +20,9 @@ Testy nie wymagają SITL ani okien (DroneKit i MAVProxy są zastępowane atrapam
 | `test_sitl_backend.py` | telemetria SITL (z atrapami DroneKit) | `test_positions_are_brought_to_the_same_instant`, `test_duplicate_messages_are_ignored_and_counted`, `test_telemetry_delay_is_measured_against_the_autopilot_clock`; `test_wind_is_written_only_when_it_changes`; fixture `sitl`, pomocnicza `_message`, atrapa `_FakeVehicle` |
 | `test_sitl_probe.py` | sprawdzanie dronów SITL przed meczem | `test_probe_reports_online_offline_and_sysid`, `test_probe_reports_connection_errors`; pomocnicze `_config`, `_send_heartbeats` |
 | `test_arena_gui.py` | GUI (pomijane bez ekranu) | `test_theme_uses_the_team_colours_of_the_3d_view`, `test_settings_reach_the_config`, `test_examples_listed_and_checkbox_toggles`, `test_probe_result_is_shown_and_gates_the_match`; fixture `app` |
+| `test_history.py` | pamięć ostatnich kroków dla strategii i `tournament --vs-bots` | `test_history_holds_the_previous_ticks_oldest_first`, `test_history_can_be_switched_off`, `test_vs_bots_plays_both_roles_against_every_bot`; atrapa `RecordingController` |
+| `test_director.py` | reżyser widoku transmisji | `test_wide_shot_frames_every_drone_and_the_target`, `test_kill_cuts_to_a_close_up_with_a_caption`, `test_duel_and_target_moments`, `test_one_noisy_sample_is_not_a_manoeuvre_but_a_sharp_turn_is`, `test_no_manoeuvre_close_ups_during_the_start`, `test_jumping_back_in_time_resets_the_director`; pomocnicze `drone`, `far_apart`, `run` |
+| `test_broadcast_view.py` | widok transmisji poza ekranem (Agg) na nagranym meczu | `test_recorded_match_plays_through_the_broadcast_view`, `test_classic_style_is_still_available` |
 | `test_mavproxy_arena.py` | moduł mapy MAVProxy | `test_module_opens_the_map_with_a_longer_limit`, `test_map_failure_keeps_the_module_alive`, `test_team_colours_and_view_fit`, `test_without_map_or_teams`, `test_kills_hide_drones_and_show_one_explosion_per_collision`, `test_separate_hits_get_separate_explosions`, `test_explosion_icon_is_transparent_around_a_bright_core`, `test_map_events_datagrams`; atrapy `FakeSlipMap`, `FakeSettings`, pomocnicze `arena_module`, `_free_udp_port`, `_mpstate`, `_position`, `_deliver` |
 | `test_window_layout.py` | ustawienie okna 3D na prawej połowie ekranu | `test_right_half_of_work_area`, `test_wmctrl_unmaximizes_then_moves`, `test_wmctrl_skipped_without_wmctrl_or_off_linux` |
 

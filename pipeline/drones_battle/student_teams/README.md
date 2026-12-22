@@ -27,7 +27,8 @@ cp -r pipeline/drones_battle/student_teams/_szablon pipeline/drones_battle/stude
 Każdy z tych plików musi definiować funkcję `compute_commands` z dokładnie taką sygnaturą:
 
 ```python
-def compute_commands(my_team: dict, enemy_team: dict, target_pos: tuple, current_time: float) -> dict:
+def compute_commands(my_team: dict, enemy_team: dict, target_pos: tuple, current_time: float,
+                     game: dict | None = None) -> dict:
     return {drone_id: (v_north, v_east, v_down), ...}
 ```
 
@@ -39,7 +40,15 @@ def compute_commands(my_team: dict, enemy_team: dict, target_pos: tuple, current
 | `current_time` | sekundy od startu walki |
 | wynik | prędkości w m/s dla Twoich dronów; brak drona w wyniku = dron wisi w miejscu |
 
-Opcjonalnie funkcja może mieć piąty parametr `game: dict | None = None`; arena poda w nim m.in. `max_speed`, `time_left`, `kill_radius`, `target_radius`, `defender_exclusion_radius` i granice areny (`bounds`).
+Piąty parametr `game` jest opcjonalny (można go pominąć w sygnaturze). Arena podaje w nim m.in.:
+
+| Klucz | Znaczenie |
+|---|---|
+| `history` | **pamięć ostatnich kroków**: lista do 20 poprzednich kroków (2 s), od najstarszego, bez bieżącego; każdy to `{"time", "my_team", "enemy_team"}` w tym samym formacie co argumenty. Z niej policzysz np. przyspieszenie przeciwnika. |
+| `think_budget_s` | czas na odpowiedź (0,03 s) |
+| `dt`, `time_left` | krok pętli (0,1 s) i czas do końca meczu |
+| `max_speed`, `enemy_max_speed` | limity prędkości obu drużyn |
+| `kill_radius`, `target_radius`, `defender_exclusion_radius`, `bounds` | promienie z zasad gry i granice areny |
 
 ### `team.toml` (opcjonalny)
 
@@ -60,7 +69,7 @@ Kod można podzielić na kilka plików w katalogu drużyny i importować je zwyk
 2. **Nie zakładaj liczby dronów ani ich numerów.** Ten sam kod musi działać w trybie 3 vs 3 (atak: 1–3, obrona: 4–6) i 5 vs 5 (atak: 1–5, obrona: 6–10). Iteruj po `my_team`.
 3. **Czas:** funkcja jest wywoływana 10 razy na sekundę i ma **30 ms** na odpowiedź. Spóźniona odpowiedź = drony lecą według poprzednich komend; zawieszenie na 3 s = restart strategii; trzy restarty = walkower.
 4. **Prędkość** jest przycinana do 10 m/s (w pionie 3 m/s), a drony nie mogą wylecieć poza arenę ani zejść poniżej 3 m (miękkie ściany).
-5. **Stan między wywołaniami** wolno trzymać w zmiennych globalnych modułu; przed każdym meczem moduł jest wczytywany od nowa.
+5. **Pamięć:** ostatnie 2 s gry są w `game["history"]`. Własny stan między wywołaniami wolno też trzymać w zmiennych globalnych modułu; przed każdym meczem moduł jest wczytywany od nowa.
 6. **Dozwolone biblioteki:** biblioteka standardowa Pythona i `numpy`. **Niedozwolone:** `dronekit`, `pymavlink`, sieć, procesy, wątki, czytanie i zapisywanie plików, `input()`, `print` w każdym kroku (spowalnia).
 7. **Wyjątek** w funkcji nie przerywa meczu, ale Twoje drony w tym kroku wiszą w miejscu.
 8. **Zasady gry:** obrońcy są dronami kamikaze (zderzenie < 2 m niszczy oba drony), atakujący wygrywa, gdy zbliży się do celu na < 5 m, obrońca w kuli 8 m wokół celu nie może zestrzeliwać, mecz trwa maks. 120 s. Pełny opis: `pipeline/drones_battle/README.md`.
@@ -74,6 +83,10 @@ Z katalogu głównego repozytorium:
 ```bash
 # Walidacja: czy pliki istnieją, czy się importują, czy zwracają poprawne komendy w 3 vs 3 i 5 vs 5, ile trwają
 python -m pipeline.drones_battle.core.submissions sciezka/do/300538
+
+# Twoja drużyna kontra wszystkie boty z teams/, w obu rolach, bez okien (ok. 10 s); na końcu tabela
+python -m pipeline.drones_battle.tournament --vs-bots sciezka/do/300538
+python -m pipeline.drones_battle.tournament --vs-bots sciezka/do/300538 --rounds 3 --teams hunters pincer
 
 # Mecz próbny bez symulatora (Twój atak kontra przykładowa obrona), z podglądem 3D
 python -m pipeline.drones_battle.arena_orchestrator --backend kinematic \
