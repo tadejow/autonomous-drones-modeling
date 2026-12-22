@@ -75,3 +75,4 @@ pause_s = 0.05
 topdown = false
 window_layout = "auto"           # "auto", "right_half" (next to the MAVProxy map), "maximized", "none"
 drone_labels = true              # drone numbers in the 3D window; false = ~10 ms less per frame on slow machines
+style = "broadcast"              # "broadcast" (directed camera, close-ups) or "classic" (two fixed cameras)

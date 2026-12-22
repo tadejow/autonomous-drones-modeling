@@ -136,6 +136,9 @@ class VisualizationSection:
     window_layout: Literal["auto", "right_half", "maximized", "none"] = "auto"
     # Drone numbers next to the markers; each label costs ~1 ms per frame and view.
     drone_labels: bool = True
+    # "broadcast": one directed camera with close-ups, minimap and match moments (broadcast_view.py);
+    # "classic": the two fixed cameras (and the top-down map with topdown = true).
+    style: Literal["broadcast", "classic"] = "broadcast"
 
 
 @dataclass(frozen=True)

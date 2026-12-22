@@ -16,7 +16,7 @@ import argparse
 from pathlib import Path
 from typing import Any, Optional
 
-from pipeline.drones_battle.arena_visualizer import ArenaVisualizer
+from pipeline.drones_battle.arena_visualizer import make_view
 from pipeline.drones_battle.core.config import ArenaConfig
 from pipeline.drones_battle.core.match_analysis import analyze_recording
 from pipeline.drones_battle.core.recorder import read_recording
@@ -34,6 +34,43 @@ def resolve_recording(name: str) -> Path:
     if not recordings:
         raise SystemExit(f"No recordings in {MATCHES_DIR}")
     return recordings[-1]
+
+
+def shrink_gif(path: Path, extra_colours: int = 40) -> None:
+    """One palette for the whole GIF, no dithering: 3-4x smaller files.
+
+    The colours of ``palette.py`` (teams, target, paper) are always in the palette,
+    so a shared palette never turns attackers and defenders into the same brown.
+    """
+    from PIL import Image, ImageSequence
+
+    from pipeline.drones_battle import palette
+
+    with Image.open(path) as gif:
+        duration = gif.info.get("duration", 200)
+        frames = [frame.convert("RGB") for frame in ImageSequence.Iterator(gif)]
+    keys = [value for name, value in vars(palette).items()
+            if name.isupper() and isinstance(value, str) and value.startswith("#") and len(value) == 7]
+    rgb = [tuple(int(value[i:i + 2], 16) for i in (1, 3, 5)) for value in dict.fromkeys(keys)]
+    width, height = frames[0].size
+    picks = frames[:: max(len(frames) // 4, 1)][:4]
+    sample = Image.new("RGB", (width, height * len(picks)))
+    for row, frame in enumerate(picks):
+        sample.paste(frame, (0, height * row))
+    sampled = sample.quantize(colors=extra_colours, method=Image.Quantize.MEDIANCUT).getpalette()[: 3 * extra_colours]
+    colours = [c for colour in rgb for c in colour] + list(sampled)
+    shared = Image.new("P", (1, 1))
+    shared.putpalette(colours + colours[:3] * (256 - len(colours) // 3))
+    out = [frame.quantize(palette=shared, dither=Image.Dither.NONE) for frame in frames]
+    out[0].save(path, save_all=True, append_images=out[1:], duration=duration, loop=0)
+
+
+def team_name(reference: str) -> str:
+    """``pipeline.drones_battle.teams.hunters.attacker`` or ``.../300538/attacker.py`` -> ``hunters`` / ``300538``."""
+    parts = [p for p in reference.replace("\\", "/").replace(".py", "").replace("/", ".").split(".") if p]
+    if len(parts) >= 2 and parts[-1] in ("attacker", "defender", "team_attacker", "team_defender"):
+        return parts[-2]
+    return reference
 
 
 def _config_from_header(header: dict[str, Any]) -> ArenaConfig:
@@ -87,7 +124,10 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--fps", type=int, default=10)
     parser.add_argument("--dpi", type=int, default=60, help="resolution of the exported file")
     parser.add_argument("--step", type=int, default=1, help="use every N-th frame")
-    parser.add_argument("--topdown", action="store_true")
+    parser.add_argument("--topdown", action="store_true", help="classic view: add the top-down map")
+    parser.add_argument("--style", choices=("broadcast", "classic"), default=None,
+                        help="broadcast (directed camera with close-ups) or classic (two fixed cameras); "
+                             "default: [visualization] style of the recording's configuration")
     args = parser.parse_args(argv)
 
     path = resolve_recording(args.recording)
@@ -102,16 +142,17 @@ def main(argv: Optional[list[str]] = None) -> None:
     frames = frames[:: max(args.step, 1)]
     config = _config_from_header(header)
     huds = build_huds(frames, config, result)
-    title = f"Replay: {header.get('attacker', '?')} vs {header.get('defender', '?')}"
-    visualizer = ArenaVisualizer(
-        config, topdown=args.topdown or None, title=title, window_layout=None if args.save else "maximized"
+    title = f"Powtórka: {team_name(header.get('attacker', '?'))} (atak) vs {team_name(header.get('defender', '?'))} (obrona)"
+    style = args.style or ("classic" if args.topdown else None)
+    visualizer = make_view(
+        config, style, topdown=args.topdown or None, title=title, window_layout=None if args.save else "maximized"
     )
 
     def draw(index: int) -> None:
         visualizer.history.clear()
         start = max(0, index - visualizer.trail_length + 1)
-        for past in frames[start:index]:
-            visualizer.render(past["drones"])
+        for past, past_hud in zip(frames[start:index], huds[start:index]):
+            visualizer.render(past["drones"], past_hud)
         visualizer.render(frames[index]["drones"], huds[index])
         visualizer.present()
 
@@ -127,6 +168,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         animation = FuncAnimation(visualizer.fig, advance, frames=sequence, blit=False)
         writer = PillowWriter(fps=args.fps) if args.save.endswith(".gif") else FFMpegWriter(fps=args.fps)
         animation.save(args.save, writer=writer, dpi=args.dpi)
+        if args.save.endswith(".gif"):
+            shrink_gif(Path(args.save))
         print(f"Saved {args.save}")
         return
 

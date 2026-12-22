@@ -120,74 +120,27 @@ def _smooth(previous: Optional[float], value: float) -> float:
     return value if previous is None else (1 - DELAY_SMOOTHING) * previous + DELAY_SMOOTHING * value
 
 
-class ArenaVisualizer:
-    def __init__(
-        self,
-        config: Optional[ArenaConfig] = None,
-        trail_length: Optional[int] = None,
-        topdown: Optional[bool] = None,
-        title: str = "Drone Battle Arena",
-        window_layout: Optional[str] = None,
-    ) -> None:
-        self.config = config or load_config()
-        viz = self.config.visualization
-        self.trail_length = trail_length or viz.trail_length
-        self.topdown = viz.topdown if topdown is None else topdown
-        self.pause_s = viz.pause_s
-        self.drone_labels = viz.drone_labels
-        self.target_enu = ned_to_enu(self.config.game.target_ned)
-        self.history: dict[int, deque[tuple[float, float, float]]] = {}
+class WindowBase:
+    """Window placement and the delay statistics shared by the classic and the broadcast view.
 
-        plt.ion()
-        columns = 3 if self.topdown else 2
-        self._pending_layout: Optional[str] = window_layout or viz.window_layout
-        figsize: tuple[float, float] = (8.0 * columns, 8.0)
-        area = _x11_work_area() if self._pending_layout == "right_half" else None
-        if area is not None:
-            # Open the window at its final size: a window larger than the screen gets maximized
-            # by some window managers (xfwm4), which then ignore any later geometry request.
-            _, _, width, height = _right_half(area)
-            dpi = float(matplotlib.rcParams["figure.dpi"])
-            figsize = (width / dpi, (height - 40) / dpi)
-        self.fig = plt.figure(figsize=figsize)
-        self.fig.subplots_adjust(left=0.0, right=1.0, bottom=0.1, top=0.88, wspace=0.0)
-        try:
-            self.fig.canvas.manager.set_window_title(title)
-        except AttributeError:
-            pass
-        self.ax_def = self.fig.add_subplot(1, columns, 1, projection="3d")
-        self.ax_att = self.fig.add_subplot(1, columns, 2, projection="3d")
-        self.ax_top = self.fig.add_subplot(1, columns, 3) if self.topdown else None
-        self._setup_3d(self.ax_def, "Defenders' view (looking north)", azim=-90.0)
-        self._setup_3d(self.ax_att, "Attackers' view (looking south)", azim=90.0)
-        if self.ax_top is not None:
-            self._setup_top(self.ax_top)
+    Subclasses create ``self.fig`` and set ``_pending_layout``, ``_layout_retries``,
+    ``_mapped_at``, ``_delay``, ``_max_delay``, ``_frame_times``, ``_draw_ms``,
+    ``_screen_ms`` and ``full_redraws`` (see :meth:`_init_window_state`).
+    """
 
-        # Animated artists are left out of normal redraws and drawn by present() (blitting).
-        self._blit = bool(getattr(self.fig.canvas, "supports_blit", False))
-        self._background: Any = None
-        self.hud_text = self.fig.suptitle("", fontsize=14, fontweight="bold", animated=self._blit)
-        self.events_text = self.fig.text(0.01, 0.005, "", fontsize=9, family="monospace", va="bottom",
-                                         animated=self._blit)
-        self.stats_text = self.fig.text(0.99, 0.005, "", fontsize=8, color="#777777", ha="right", va="bottom",
-                                        animated=self._blit)
-        self.trails: dict[tuple[int, int], Any] = {}
-        self.markers: dict[tuple[int, int], Any] = {}
-        self.labels: dict[tuple[int, int], Any] = {}
-        self.hit_lines = [self._new_line(ax, marker="x", color="black", markersize=14, mew=3, linestyle="")
-                          for ax in self._axes()]
-        self._add_legend()
+    fig: Any
+
+    def _init_window_state(self, layout: Optional[str]) -> None:
+        self._pending_layout: Optional[str] = layout
+        self._layout_retries = list(LAYOUT_RETRIES_S)
+        self._mapped_at: Optional[float] = None
         self._delay: Optional[float] = None
         self._max_delay = 0.0
         self._frame_times: deque[float] = deque(maxlen=20)
         self._draw_ms: Optional[float] = None
         self._screen_ms: Optional[float] = None
         self.full_redraws = 0
-        self.fig.canvas.mpl_connect("draw_event", self._on_draw)
-        self._layout_retries = list(LAYOUT_RETRIES_S)
-        self._mapped_at: Optional[float] = None
 
-    # ------------------------------------------------------------------ window
     def apply_window_layout(self) -> None:
         """Puts the Tk window on the right half of the work area (or maximizes it).
 
@@ -231,6 +184,105 @@ class ArenaVisualizer:
             window.update()
             _wmctrl_place(window.wm_title(), x, y, width, height)
         window.update()
+
+
+    def idle(self, seconds: float) -> None:
+        """Keeps the window responsive for ``seconds`` without redrawing anything."""
+        self.fig.canvas.start_event_loop(seconds)
+        self.apply_window_layout()
+
+    def record_delay(self, sent_at: float) -> None:
+        """Shows how long frames take from the arena to the screen (bottom-right corner)."""
+        now = time.time()
+        delay = max(now - sent_at, 0.0)
+        self._max_delay = max(self._max_delay, delay)
+        self._delay = _smooth(self._delay, delay)
+        self._frame_times.append(now)
+        self.stats_text.set_text(self._stats_line())
+
+    def _fps(self) -> float:
+        if len(self._frame_times) < 2:
+            return 0.0
+        return (len(self._frame_times) - 1) / max(self._frame_times[-1] - self._frame_times[0], 1e-6)
+
+    def _stats_line(self) -> str:
+        """Delay and where the time goes: drawing (matplotlib) vs. copying to the screen (GUI, X server)."""
+        line = f"view delay {self._delay or 0.0:.2f} s | {self._fps():.0f} frames/s"
+        if self._draw_ms is not None and self._screen_ms is not None:
+            line += f" | draw {self._draw_ms:.0f} ms, screen {self._screen_ms:.0f} ms"
+        return line + f" | full redraws {self.full_redraws}"
+
+    def delay_summary(self) -> str:
+        if self._delay is None:
+            return "3D view: no frames"
+        return f"3D view: {self._stats_line()} (max delay {self._max_delay:.2f} s)"
+
+    def is_open(self) -> bool:
+        return plt.fignum_exists(self.fig.number)
+
+    def close(self) -> None:
+        plt.ioff()
+        plt.close(self.fig)
+
+
+class ArenaVisualizer(WindowBase):
+    def __init__(
+        self,
+        config: Optional[ArenaConfig] = None,
+        trail_length: Optional[int] = None,
+        topdown: Optional[bool] = None,
+        title: str = "Drone Battle Arena",
+        window_layout: Optional[str] = None,
+    ) -> None:
+        self.config = config or load_config()
+        viz = self.config.visualization
+        self.trail_length = trail_length or viz.trail_length
+        self.topdown = viz.topdown if topdown is None else topdown
+        self.pause_s = viz.pause_s
+        self.drone_labels = viz.drone_labels
+        self.target_enu = ned_to_enu(self.config.game.target_ned)
+        self.history: dict[int, deque[tuple[float, float, float]]] = {}
+
+        plt.ion()
+        columns = 3 if self.topdown else 2
+        self._init_window_state(window_layout or viz.window_layout)
+        figsize: tuple[float, float] = (8.0 * columns, 8.0)
+        area = _x11_work_area() if self._pending_layout == "right_half" else None
+        if area is not None:
+            # Open the window at its final size: a window larger than the screen gets maximized
+            # by some window managers (xfwm4), which then ignore any later geometry request.
+            _, _, width, height = _right_half(area)
+            dpi = float(matplotlib.rcParams["figure.dpi"])
+            figsize = (width / dpi, (height - 40) / dpi)
+        self.fig = plt.figure(figsize=figsize)
+        self.fig.subplots_adjust(left=0.0, right=1.0, bottom=0.1, top=0.88, wspace=0.0)
+        try:
+            self.fig.canvas.manager.set_window_title(title)
+        except AttributeError:
+            pass
+        self.ax_def = self.fig.add_subplot(1, columns, 1, projection="3d")
+        self.ax_att = self.fig.add_subplot(1, columns, 2, projection="3d")
+        self.ax_top = self.fig.add_subplot(1, columns, 3) if self.topdown else None
+        self._setup_3d(self.ax_def, "Defenders' view (looking north)", azim=-90.0)
+        self._setup_3d(self.ax_att, "Attackers' view (looking south)", azim=90.0)
+        if self.ax_top is not None:
+            self._setup_top(self.ax_top)
+
+        # Animated artists are left out of normal redraws and drawn by present() (blitting).
+        self._blit = bool(getattr(self.fig.canvas, "supports_blit", False))
+        self._background: Any = None
+        self.hud_text = self.fig.suptitle("", fontsize=14, fontweight="bold", animated=self._blit)
+        self.events_text = self.fig.text(0.01, 0.005, "", fontsize=9, family="monospace", va="bottom",
+                                         animated=self._blit)
+        self.stats_text = self.fig.text(0.99, 0.005, "", fontsize=8, color="#777777", ha="right", va="bottom",
+                                        animated=self._blit)
+        self.trails: dict[tuple[int, int], Any] = {}
+        self.markers: dict[tuple[int, int], Any] = {}
+        self.labels: dict[tuple[int, int], Any] = {}
+        self.hit_lines = [self._new_line(ax, marker="x", color="black", markersize=14, mew=3, linestyle="")
+                          for ax in self._axes()]
+        self._add_legend()
+        self.fig.canvas.mpl_connect("draw_event", self._on_draw)
 
     # ------------------------------------------------------------------ setup
     def _limits(self) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
@@ -442,44 +494,14 @@ class ArenaVisualizer:
             self._draw_dynamic()
             canvas.blit(self.fig.bbox)
 
-    def idle(self, seconds: float) -> None:
-        """Keeps the window responsive for ``seconds`` without redrawing anything."""
-        self.fig.canvas.start_event_loop(seconds)
-        self.apply_window_layout()
 
-    def record_delay(self, sent_at: float) -> None:
-        """Shows how long frames take from the arena to the screen (bottom-right corner)."""
-        now = time.time()
-        delay = max(now - sent_at, 0.0)
-        self._max_delay = max(self._max_delay, delay)
-        self._delay = _smooth(self._delay, delay)
-        self._frame_times.append(now)
-        self.stats_text.set_text(self._stats_line())
+def make_view(config: ArenaConfig, style: Optional[str] = None, **kwargs: Any) -> Any:
+    """The match view chosen by ``[visualization] style``: the broadcast view or the classic two cameras."""
+    if (style or config.visualization.style) == "broadcast":
+        from pipeline.drones_battle.broadcast_view import BroadcastView
 
-    def _fps(self) -> float:
-        if len(self._frame_times) < 2:
-            return 0.0
-        return (len(self._frame_times) - 1) / max(self._frame_times[-1] - self._frame_times[0], 1e-6)
-
-    def _stats_line(self) -> str:
-        """Delay and where the time goes: drawing (matplotlib) vs. copying to the screen (GUI, X server)."""
-        line = f"view delay {self._delay or 0.0:.2f} s | {self._fps():.0f} frames/s"
-        if self._draw_ms is not None and self._screen_ms is not None:
-            line += f" | draw {self._draw_ms:.0f} ms, screen {self._screen_ms:.0f} ms"
-        return line + f" | full redraws {self.full_redraws}"
-
-    def delay_summary(self) -> str:
-        if self._delay is None:
-            return "3D view: no frames"
-        return f"3D view: {self._stats_line()} (max delay {self._max_delay:.2f} s)"
-
-    def is_open(self) -> bool:
-        return plt.fignum_exists(self.fig.number)
-
-    def close(self) -> None:
-        plt.ioff()
-        plt.close(self.fig)
-
+        return BroadcastView(config, **kwargs)
+    return ArenaVisualizer(config, **kwargs)
 
 
 # ---------------------------------------------------------------------- process wrapper
@@ -500,13 +522,13 @@ def _visualizer_main(
     ``reset`` (new match), ``final`` (result frame) and ``stop``, which must
     never be dropped, hence the separate queue.
     """
-    visualizer: Optional[ArenaVisualizer] = None
+    visualizer: Optional[Any] = None
     frozen = False
 
-    def open_window(window_title: str) -> ArenaVisualizer:
+    def open_window(window_title: str) -> Any:
         if visualizer is not None and visualizer.is_open():
             visualizer.close()
-        fresh = ArenaVisualizer(config, window_layout=window_layout, title=window_title)
+        fresh = make_view(config, window_layout=window_layout, title=window_title)
         fresh.present()
         fresh.idle(0.05)
         closed.clear()
