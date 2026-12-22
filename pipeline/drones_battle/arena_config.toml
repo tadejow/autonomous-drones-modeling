@@ -30,6 +30,7 @@ target_alt_m = 10.0              # target point = 10 m above the defenders' base
 defender_exclusion_radius_m = 8.0  # anti-camping rule; 0 disables it (pure specification)
 kill_mode = "land"               # "land" (specification) or "freefall" (disarm in the air)
 mutual_kill = true               # kamikaze defenders: the defender dies together with the attacker
+history_ticks = 20               # previous ticks passed to strategies in game["history"] (2 s)
 
 [safety]
 attacker_max_speed_mps = 10.0

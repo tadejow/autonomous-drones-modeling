@@ -124,12 +124,18 @@ def discover_submissions(root: Path | str = DEFAULT_SUBMISSIONS_DIR) -> list[Tea
     for folder in sorted(root.iterdir(), key=lambda p: p.name):
         if not folder.is_dir() or folder.name.startswith(("_", ".")) or folder.name == "__pycache__":
             continue
-        name, authors = read_team_info(folder)
-        entries.append(TeamEntry(
-            key=folder.name, name=name or folder.name, attacker=str(folder / "attacker.py"),
-            defender=str(folder / "defender.py"), folder=str(folder), kind="student", authors=authors,
-        ))
+        entries.append(team_from_folder(folder))
     return entries
+
+
+def team_from_folder(folder: Path | str) -> TeamEntry:
+    """One student team folder (``attacker.py`` + ``defender.py``, optional ``team.toml``)."""
+    folder = Path(folder).resolve()
+    name, authors = read_team_info(folder)
+    return TeamEntry(
+        key=folder.name, name=name or folder.name, attacker=str(folder / "attacker.py"),
+        defender=str(folder / "defender.py"), folder=str(folder), kind="student", authors=authors,
+    )
 
 
 def extract_zips(root: Path | str = DEFAULT_SUBMISSIONS_DIR) -> list[str]:
@@ -230,7 +236,12 @@ def _check_worker(entry: TeamEntry, connection: Any) -> None:
             for situation, time_s in _sample_situations(config, seed=len(mine)):
                 my_team = {i: dict(situation[i]) for i in mine}
                 enemy = {i: dict(situation[i]) for i in theirs}
-                call = StrategyCall(my_team, enemy, game.target_ned, time_s, game_info(config, team, time_s))
+                # A short history (the same situation 0.2 s and 0.1 s earlier), so code that reads
+                # game["history"] is exercised as well.
+                history = [{"time": max(time_s - k * game.dt, 0.0), "my_team": my_team, "enemy_team": enemy}
+                           for k in (2, 1)] if time_s > 0 else []
+                call = StrategyCall(my_team, enemy, game.target_ned, time_s,
+                                    game_info(config, team, time_s, history))
                 started = time.perf_counter()
                 try:
                     result = call_strategy(function, accepts_game, call)

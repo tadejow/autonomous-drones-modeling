@@ -14,6 +14,8 @@ Examples::
     python -m pipeline.drones_battle.tournament --teams baseline hunters --rounds 20
     # Student folders from student_teams/ (each pair in both roles, no self-play):
     python -m pipeline.drones_battle.tournament --submissions --rounds 2
+    # One student team against every example bot from teams/, in both roles:
+    python -m pipeline.drones_battle.tournament --vs-bots pipeline/drones_battle/student_teams/300538 --rounds 2
     # Balance check of the rules (attacker win rate per pairing):
     python -m pipeline.drones_battle.tournament --set safety.defender_max_speed_mps=8 --set game.kill_radius_m=1.5
 """
@@ -32,7 +34,9 @@ from typing import Any, Callable, Optional
 
 from pipeline.drones_battle.arena_orchestrator import MatchCancelled, run_match
 from pipeline.drones_battle.core.config import ArenaConfig, load_config
-from pipeline.drones_battle.core.submissions import TeamEntry, discover_submissions, extract_zips
+from pipeline.drones_battle.core.submissions import (
+    TeamEntry, discover_submissions, example_teams, extract_zips, team_from_folder,
+)
 
 TEAMS_PACKAGE = "pipeline.drones_battle.teams"
 TEAMS_DIR = Path(__file__).resolve().parent / "teams"
@@ -103,9 +107,14 @@ def _as_entry(team: str | TeamEntry) -> TeamEntry:
                      defender=f"{TEAMS_PACKAGE}.{team}.defender", kind="example")
 
 
-def schedule(teams: list[TeamEntry], rounds: int, self_play: bool = True) -> list[tuple[TeamEntry, TeamEntry, int]]:
-    """Every ordered pair (each team attacks and defends against every other), ``rounds`` times."""
-    pairs = [(a, d) for a, d in itertools.product(teams, repeat=2) if self_play or a.key != d.key]
+def schedule(teams: list[TeamEntry], rounds: int, self_play: bool = True,
+             focus: Optional[str] = None) -> list[tuple[TeamEntry, TeamEntry, int]]:
+    """Every ordered pair (each team attacks and defends against every other), ``rounds`` times.
+
+    With ``focus`` only the pairs in which that team plays (its matches against all the others).
+    """
+    pairs = [(a, d) for a, d in itertools.product(teams, repeat=2)
+             if (self_play or a.key != d.key) and (focus is None or focus in (a.key, d.key))]
     return [(a, d, r) for a, d in pairs for r in range(rounds)]
 
 
@@ -115,6 +124,7 @@ def run_tournament(
     on_match: Optional[Callable[[MatchRecord, int, int], None]] = None,
     on_start: Optional[Callable[[TeamEntry, TeamEntry, int, int], None]] = None,
     cancel: Optional[threading.Event] = None, record_dir: Optional[str | Path] = None,
+    focus: Optional[str] = None,
 ) -> tuple[list[Standing], dict[tuple[str, str], PairingStats]]:
     """Plays the whole schedule; standings are keyed and labelled by ``TeamEntry.key``.
 
@@ -128,7 +138,7 @@ def run_tournament(
     pairings: dict[tuple[str, str], PairingStats] = defaultdict(PairingStats)
     options: dict[str, Any] = {"backend_name": "kinematic", "fast": True, "visualize": False}
     options.update(run_kwargs or {})
-    games = schedule(entries, rounds, self_play)
+    games = schedule(entries, rounds, self_play, focus)
     for index, (attacker, defender, round_index) in enumerate(games, start=1):
         if cancel is not None and cancel.is_set():
             break
@@ -210,6 +220,31 @@ def format_report(standings: list[Standing], pairings: dict[tuple[str, str], Pai
     return "\n".join(lines)
 
 
+def format_vs_bots(team: TeamEntry, bots: list[TeamEntry],
+                   pairings: dict[tuple[str, str], PairingStats]) -> str:
+    """Results of one student team against every bot, from the student's point of view (Polish)."""
+    lines = [
+        f"Drużyna {team.label} przeciw botom z teams/",
+        "",
+        "| Bot | Twój atak: wygrane | śr. czas meczu w ataku | Twoja obrona: wygrane |",
+        "|-----|-------------------:|-------------------------:|----------------------:|",
+    ]
+    attack_won = attack_played = defence_won = defence_played = 0
+    for bot in bots:
+        attack = pairings.get((team.key, bot.key), PairingStats())
+        defence = pairings.get((bot.key, team.key), PairingStats())
+        won_defences = defence.matches - defence.attacker_wins
+        mean = f"{sum(attack.times) / len(attack.times):.1f} s" if attack.times else "–"
+        lines.append(f"| {bot.name} | {attack.attacker_wins}/{attack.matches} | {mean} | "
+                     f"{won_defences}/{defence.matches} |")
+        attack_won += attack.attacker_wins
+        attack_played += attack.matches
+        defence_won += won_defences
+        defence_played += defence.matches
+    lines += ["", f"Razem: atak {attack_won}/{attack_played}, obrona {defence_won}/{defence_played}."]
+    return "\n".join(lines)
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Round-robin drone battle tournament (kinematic backend).")
     parser.add_argument("--teams", nargs="*", default=None, help="team packages in teams/ (default: all)")
@@ -223,9 +258,26 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--submissions", nargs="?", const="", default=None, metavar="DIR",
                         help="play the student folders (default dir: student_teams/) instead of teams/")
+    parser.add_argument("--vs-bots", default=None, metavar="TEAM_DIR",
+                        help="one student team folder against every bot from teams/, in both roles")
     args = parser.parse_args(argv)
 
     overrides = parse_overrides(args.set)
+    if args.vs_bots is not None:
+        overrides.setdefault("sandbox", {})["isolation"] = "process"  # student code always isolated
+        config = load_config(args.config).with_overrides(**overrides)
+        team = team_from_folder(args.vs_bots)
+        missing = [f for f in ("attacker.py", "defender.py") if not Path(team.folder or "", f).exists()]
+        if missing:
+            raise SystemExit(f"{args.vs_bots}: brak {', '.join(missing)}")
+        bots = [b for b in example_teams() if not args.teams or b.key.split(":")[-1] in args.teams]
+        _, pairings = run_tournament(
+            config, [team] + bots, args.rounds, args.jitter, args.seed, args.verbose, self_play=False,
+            focus=team.key, on_start=lambda a, d, i, n: print(f"[{i}/{n}] {a.label} (atak) vs {d.label} (obrona)"),
+        )
+        print()
+        print(format_vs_bots(team, bots, pairings))
+        return
     student_mode = args.submissions is not None
     # Student code always runs isolated: a hanging submission must not stop the tournament.
     overrides.setdefault("sandbox", {})["isolation"] = "process" if args.process or student_mode else "inline"

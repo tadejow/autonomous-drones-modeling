@@ -23,6 +23,7 @@ import json
 import os
 import threading
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -49,11 +50,18 @@ class MatchCancelled(Exception):
     """Raised when the ``cancel`` event is set during a match (GUI "Stop" button)."""
 
 
-def game_info(config: ArenaConfig, team: str, time_s: float) -> dict[str, Any]:
-    """The optional ``game`` argument passed to strategies that accept it."""
+def game_info(config: ArenaConfig, team: str, time_s: float,
+              history: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+    """The optional ``game`` argument passed to strategies that accept it.
+
+    ``history`` holds the previous ticks seen by this team, oldest first, each
+    ``{"time", "my_team", "enemy_team"}`` in the same format as the current call.
+    """
     game, arena = config.game, config.arena
     return {
         "dt": game.dt,
+        "think_budget_s": config.sandbox.tick_budget_s,
+        "history": history if history is not None else [],
         "time_left": game.max_time_s - time_s,
         "kill_radius": game.kill_radius_m,
         "target_radius": game.target_radius_m,
@@ -103,6 +111,8 @@ class Match:
         self.limiter = SafetyLimiter(config)
         self.hits: list[tuple[float, float, float]] = []
         self.event_lines: list[str] = []
+        # Previous snapshots (time, (attackers' view, defenders' view)) for game["history"].
+        self.history: deque[tuple[float, tuple[TeamView, TeamView]]] = deque(maxlen=max(config.game.history_ticks, 0))
 
     # ------------------------------------------------------------------ views
     def _view(self, ids: tuple[int, ...], states: dict[int, RawState]) -> TeamView:
@@ -112,7 +122,9 @@ class Match:
         }
 
     def _game_info(self, time_s: float, team: str) -> dict[str, Any]:
-        return game_info(self.config, team, time_s)
+        mine, theirs = (0, 1) if team == "attackers" else (1, 0)
+        history = [{"time": t, "my_team": views[mine], "enemy_team": views[theirs]} for t, views in self.history]
+        return game_info(self.config, team, time_s, history)
 
     def _frame(self, time_s: float, states: dict[int, RawState], commands: dict[int, Any]) -> dict[str, Any]:
         drones = {
@@ -191,6 +203,8 @@ class Match:
                                                            self._game_info(time_s, "attackers")))
                 self.defenders.submit(StrategyCall(def_view, att_view, target, time_s,
                                                            self._game_info(time_s, "defenders")))
+                if self.history.maxlen:
+                    self.history.append((time_s, (att_view, def_view)))
                 deadline = time.monotonic() + self.config.sandbox.tick_budget_s
                 commands: Commands = {}
                 commands.update(self.attackers.collect(deadline))

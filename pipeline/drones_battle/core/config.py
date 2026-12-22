@@ -58,6 +58,8 @@ class GameSection:
     defender_exclusion_radius_m: float = 8.0
     kill_mode: KillMode = "land"
     mutual_kill: bool = True
+    # How many previous ticks strategies get in game["history"] (20 ticks = 2 s at 10 Hz).
+    history_ticks: int = 20
 
     @property
     def dt(self) -> float:

@@ -12,7 +12,8 @@ Coordinates: NED in metres relative to the defenders' base (N = north,
 E = east, D = DOWN). A positive vD means DESCENDING.
 
 The function is called 10 times per second. It must be fast (< 30 ms) and must
-not talk to the drones directly; the arena does that for you.
+not talk to the drones directly; the arena does that for you. The recent past of
+both teams is in ``game["history"]``.
 """
 
 import math
@@ -21,7 +22,8 @@ CRUISE_SPEED = 10.0
 CRUISE_ALT = 15.0
 
 
-def compute_commands(my_team: dict, enemy_team: dict, target_pos: tuple, current_time: float) -> dict:
+def compute_commands(my_team: dict, enemy_team: dict, target_pos: tuple, current_time: float,
+                     game: "dict | None" = None) -> dict:
     """Returns ``{drone_id: (v_north, v_east, v_down)}`` in m/s for the drones of my team.
 
     Args:
@@ -29,6 +31,10 @@ def compute_commands(my_team: dict, enemy_team: dict, target_pos: tuple, current
         enemy_team: the same format for the other team.
         target_pos: ``(N, E, D)`` of the target (the defenders' base).
         current_time: seconds since the start of the battle.
+        game: optional extras, e.g. ``game["history"]``: the previous 20 ticks (2 s), oldest
+            first, each ``{"time", "my_team", "enemy_team"}`` in the same format as above (use it
+            to estimate accelerations or turns); ``game["think_budget_s"]`` (0.03 s per call),
+            ``game["max_speed"]``, ``game["time_left"]``, ``game["bounds"]``.
     """
     commands = {}
     for drone_id, state in my_team.items():
