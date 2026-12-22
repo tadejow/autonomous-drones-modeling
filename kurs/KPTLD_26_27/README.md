@@ -8,6 +8,7 @@ Materiały do laboratoriów z modelowania i programowania trajektorii lotu dron�
 | [`instrukcje/`](instrukcje/README.md) | aktualne instrukcje do laboratoriów (`.docx`) |
 | [`teoria/`](teoria/README.md) | notatki teoretyczne (PDF) do funkcji geodezyjnych |
 | [`slajdy/`](slajdy/README.md) | slajdy wykładu (PDF skompilowany z `slides/` w katalogu głównym) |
+| [`projekt/`](projekt/README.md) | Projekt Zajawkowy „Arena Dronów”: opis dla studentów (`.docx`) |
 | [`archiwum/`](archiwum/README.md) | starsze wersje instrukcji, zastąpione przez `instrukcje/` |
 
 ## Instrukcja ↔ kod
@@ -20,4 +21,4 @@ Materiały do laboratoriów z modelowania i programowania trajektorii lotu dron�
 | `KPTLD_04_TRAJECTORIES.docx` | `labs/02_fizyka_i_matematyka/03_parametric_shapes.py` |
 | `KPTLD_05_WIND.docx` | `labs/02_fizyka_i_matematyka/04_physics_wind.py` (rysunki w `instrukcje/rysunki_05_wind/`) |
 
-Projekt końcowy (turniej „Walki Dronów”) opisuje [`pipeline/drones_battle/README.md`](../../pipeline/drones_battle/README.md).
+Projekt Zajawkowy (turniej „Arena Dronów”) opisuje dla studentów [`projekt/KPTLD_PROJEKT_ARENA_DRONOW.docx`](projekt/README.md), a od strony kodu [`pipeline/drones_battle/README.md`](../../pipeline/drones_battle/README.md).
